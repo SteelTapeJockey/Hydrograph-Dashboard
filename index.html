@@ -916,6 +916,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
       <div class="section">
         <h4>Multi-agency wells</h4>
         <p class="hint">Links come from the NM Unified Water Data API's cross-agency clusters (and NMBGMR's cross-reference IDs); <span id="multi-count">692</span> wells are linked. The same physical well can appear once per agency, so each linked set is combined into one well with every agency's readings, listed under NMBGMR where it has one, else the longest record. A month that two agencies report with the same value (within 0.05 ft) is the same measurement stored twice, so it is counted once; different values in the same month are both kept. <span id="merge-note"></span></p>
+        <p class="hint"><b>Duplicates by position.</b> Wells within 10 m of each other are treated as one well when their depths are the same (within 1 ft or 1%) or one depth is missing, and their readings agree: at least 3 months in common, median difference within 0.5 ft, and at least two thirds of those months within 0.5 ft. Wells with the same depth and no months in common are also treated as one. <b>Wells whose depths differ are always different wells</b>, even when their water levels match (nested wells), and so are wells with the same depth whose readings disagree. This works inside one agency as well as between agencies, and the merge is the same as above. <span id="dup-note"></span> <a href="#" id="dup-csv" style="display:none;">Download the list (CSV)</a></p>
       </div>
 
       <div class="section" id="sec-readq">
@@ -1429,7 +1430,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <button class="icon" id="explain-close" title="Hide this explanation">✕</button>
       </div>
       <div id="comp-banner" style="display:none; margin:0 0 4px; padding:5px 9px; border-left:3px solid #b45309; background:rgba(180,83,9,.10); font-size:12px; color:var(--ink-1);"></div>
-      <div id="wv-bar" class="wells-only"><span class="tlabel">Time step</span><span class="seg" id="wv-step" role="group" aria-label="Time step"><button type="button" data-step="raw" class="active" aria-pressed="true" title="Every reading, fetched from the API for the wells drawn">Raw readings</button><button type="button" data-step="month" aria-pressed="false" title="Mean of the readings in each month">Monthly</button><button type="button" data-step="year" aria-pressed="false" title="Mean of the readings in each year (water years if that option is on)">Annual</button></span><button type="button" class="btn" id="btn-trends" title="Trend of each selected well over the period shown (Theil–Sen slope), sortable, with a CSV">Trend table</button><button type="button" class="btn" id="btn-compare" title="Compare two date ranges: statistics for each and the change between them">Compare periods</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult" title="One small chart per well (or per group), for checking by eye which wells belong together">Small multiples</button><span class="hint" id="wv-step-note"></span></div><div id="comp-bar" class="comp-only"><button type="button" class="btn hx-bar-btn" id="btn-influence" title="Leave each well out in turn and see how far the composite moves">Well influence</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult-c" title="One small chart per well or per group in the composite">Small multiples</button><button type="button" class="btn hx-bar-btn" id="btn-report" title="One page with the map, the composite, the method and the statistics, to print or save as PDF">Area report (PDF)</button></div><div id="wv-legend" class="wells-only"></div><div id="wv-row"><div id="chart-box"><canvas id="hydrograph-canvas"></canvas></div><div id="wv-list" class="wells-only"><div id="wv-list-inner"><div id="wv-list-head"><b id="wv-list-title">Wells</b><select id="wv-sort" class="selfield" title="Sort the list"><option value="record">Longest record</option><option value="id">Well ID</option><option value="last">Latest value</option><option value="trend">Trend (falling first)</option><option value="recent">Most recently measured</option></select></div><input id="wv-search" class="selfield" type="search" placeholder="find a well ID" autocomplete="off"><div id="wv-rows"></div><p class="hint" id="wv-list-foot"></p></div></div></div>
+      <div id="wv-bar" class="wells-only"><span class="tlabel">Time step</span><span class="seg" id="wv-step" role="group" aria-label="Time step"><button type="button" data-step="raw" class="active" aria-pressed="true" title="Every reading, fetched from the API for the wells drawn">Raw readings</button><button type="button" data-step="month" aria-pressed="false" title="Mean of the readings in each month">Monthly</button><button type="button" data-step="year" aria-pressed="false" title="Mean of the readings in each year (water years if that option is on)">Annual</button></span><button type="button" class="btn" id="btn-trends" title="Trend of each selected well over the period shown (Theil–Sen slope), sortable, with a CSV">Trend table</button><button type="button" class="btn" id="btn-compare" title="Compare two date ranges: statistics for each and the change between them">Compare periods</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult" title="One small chart per well (or per group), for checking by eye which wells belong together">Small multiples</button><span class="hint" id="wv-step-note"></span></div><div id="comp-bar" class="comp-only"><button type="button" class="btn hx-bar-btn" id="btn-compare-c" title="Compare two periods: the composite's change between them, and each well's change, with A and B shaded on the chart">Compare periods</button><button type="button" class="btn hx-bar-btn" id="btn-influence" title="Leave each well out in turn and see how far the composite moves">Well influence</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult-c" title="One small chart per well or per group in the composite">Small multiples</button><button type="button" class="btn hx-bar-btn" id="btn-report" title="One page with the map, the composite, the method and the statistics, to print or save as PDF">Area report (PDF)</button></div><div id="wv-legend" class="wells-only"></div><div id="wv-row"><div id="chart-box"><canvas id="hydrograph-canvas"></canvas></div><div id="wv-list" class="wells-only"><div id="wv-list-inner"><div id="wv-list-head"><b id="wv-list-title">Wells</b><select id="wv-sort" class="selfield" title="Sort the list"><option value="record">Longest record</option><option value="id">Well ID</option><option value="last">Latest value</option><option value="trend">Trend (falling first)</option><option value="recent">Most recently measured</option></select></div><input id="wv-search" class="selfield" type="search" placeholder="find a well ID" autocomplete="off"><div id="wv-rows"></div><p class="hint" id="wv-list-foot"></p></div></div></div>
       <div id="comp-strip" style="flex:0 0 112px; position:relative; display:none; border-top:1px dashed var(--border);"><canvas id="comp-canvas"></canvas></div>
       <p class="hint" id="comp-caption" style="display:none; margin:2px 8px 4px; font-size:11.5px;"></p>
       <div id="cov-strip" style="flex:0 0 70px; position:relative; display:none; border-top:1px dashed var(--border);"><canvas id="cov-canvas"></canvas></div>
@@ -1480,12 +1481,13 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
   <div id="trend-scroll"><table id="trend-table"><thead><tr><th data-k="id">Well</th><th data-k="src">Source</th><th data-k="y0">Period</th><th data-k="nYears">Years</th><th data-k="nPts">Readings</th><th data-k="slope">Trend ft/yr</th><th data-k="p">p</th><th data-k="change">Change ft</th></tr></thead><tbody id="trend-body"></tbody></table></div>
 </div></div>
 <div id="cmp-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Compare periods"><div id="cmp-card">
-  <div id="cmp-head"><h3>Compare two periods</h3><button type="button" class="btn" id="cmp-csv">Download CSV</button><button type="button" class="btn" id="cmp-close">Close</button></div>
+  <div id="cmp-head"><h3>Compare two periods</h3><button type="button" class="btn" id="cmp-pairs" title="Set the other selected wells aside so the chart and the composite use only the wells measured in both periods">Chart only these wells</button><button type="button" class="btn" id="cmp-csv">Download CSV</button><button type="button" class="btn" id="cmp-close">Close</button></div>
   <div id="cmp-controls">
     <span><span class="pa">Period A</span> <input id="cmp-a0" type="number" class="numfield" placeholder="from"> – <input id="cmp-a1" type="number" class="numfield" placeholder="to"></span>
     <span><span class="pb">Period B</span> <input id="cmp-b0" type="number" class="numfield" placeholder="from"> – <input id="cmp-b1" type="number" class="numfield" placeholder="to"></span>
     <span><button type="button" class="btn" data-preset="10">Last 10 yrs vs the 10 before</button> <button type="button" class="btn" data-preset="20">20 vs 20</button></span>
     <label title="A well needs readings in at least this many different years inside a period to count for it">Min. years per period <input id="cmp-miny" type="number" class="numfield" min="1" max="30" value="3"></label>
+    <label title="Only the calendar months a well was read in both periods count, so a winter reading is never set against a summer one"><input type="checkbox" id="cmp-same" checked> Same months in both periods</label>
     <label title="Changes smaller than this count as no change">Stable within ± <input id="cmp-stable" type="number" class="numfield" step="0.1" min="0" value="0.5"> ft</label>
     <label><input type="checkbox" id="cmp-bands" checked> Show A and B on the chart</label>
   </div>
@@ -1534,7 +1536,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <li><b>Colour:</b> each well its own colour, or by the "Group by" setting (well depth, depth to water, formation, aquifer, extent, study area, source). Hydrograph clusters are built from the composite, so they show in the Composite tab only.</li>
         <li><b>Nothing hidden by default:</b> readings flagged as likely data-entry errors are drawn and marked with a red × (the composite leaves them out; "Wells view: hide flagged readings too" in Data quality hides them here as well). No reading-quality filter is on until you set one, readings from every agency at the same well are merged in, and readings added from reports, files and Ocotillo are included. Only readings that can't be placed (dates in the future or before 1800, non-numeric values) are dropped.</li>
         <li><b>How many:</b> up to "Max. wells to draw" (Display, default 500) are drawn, the wells with the most monthly values first. The list beside the chart has every selected well with readings, including those not drawn (Card opens any of them), and the readings download covers every selected well.</li>
-        <li><b>The list:</b> source, first and last year, months of data, latest value and the well's own trend (least squares of its yearly values, + = rising). Sort it, search it, click a row to find the well on the map, or open its <b>Card</b>. Untick <b>use</b> to leave a well out of the composite; it stays drawn here, grey and dashed.</li>
+        <li><b>The list:</b> source, first and last year, months of data, latest value and the well's own trend (Theil–Sen slope of its yearly values, + = rising). Sort it, search it, click a row to find the well on the map, or open its <b>Card</b>. Untick <b>use</b> to leave a well out of the composite; it stays drawn here, grey and dashed.</li>
         <li><b>Precision:</b> depth to water is kept to 0.01 ft. Readings are rounded to 0.01 ft as they are loaded, so two copies of one reading that differ only past the second decimal count once. The readings download keeps the API's value as served (parameter_value) and adds depth_to_water_ft, rounded to 0.01 ft.</li>
         <li><b>Exports:</b> "Download readings" gives every reading the API has for every selected well (not only those drawn, and whatever the period, season or quality settings), with site metadata. "Export chart data" gives the points as plotted at the current time step (raw readings include their date, time, qualifier, approval and where each came from). "Export image" saves the chart with a title block.</li>
       </ul>
@@ -1556,9 +1558,10 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <li><b>Multi-agency wells:</b> one physical well can appear under two agencies. Each cross-agency cluster is always merged into one well carrying every agency's readings, listed under NMBGMR where it has one, else under the longest record. Before merging, each partner agency's readings are compared with the kept well's in months both measured; if there are at least 3, their median difference (for example a different measuring point) is removed from the partner's readings, so switching agency does not make a step. A month that two agencies report with the same monthly value (within 0.05 ft) is the same measurement stored twice and is counted once; different values in the same month are both kept. Since the composite uses one value per month, a duplicate can never count twice. The links come from the API's cross-agency clusters and NMBGMR cross-reference IDs.</li>
         <li><b>Likely data-entry errors</b> (Data quality): a monthly or yearly value is flagged when it lies outside both of its neighbours by at least <i>t</i> × 25 ft and by more than <i>t</i> × √<i>n</i> of the neighbours' size (<i>n</i> = readings behind the value), and by more than 1.5 times the gap between the neighbours. <i>t</i> = 0.6 (Lenient, default), 0.4 (Moderate) or 0.25 (Strict). Flagged values are left out; the table lists them.</li>
         <li><b>Season:</b> only readings in the chosen months count, before anything else is computed. A range across the new year counts as one season: Winter (Nov–Feb) 2020 is Nov–Dec 2019 plus Jan–Feb 2020. Winter levels are least affected by irrigation pumping.</li>
-        <li><b>Water years</b> (optional): October–September, labelled by the year it ends, as in Myers (2022).</li>
+        <li><b>Water years</b> (optional): October–September, labelled by the year it ends, as in Myers (2022). The October shift applies to the full year; a season that crosses 1 October without wrapping the new year (April–October, September–November) keeps its calendar year so it is not cut in two, and a season that wraps the new year (November–February) is labelled by the year it ends in.</li>
+        <li><b>Unfinished years:</b> a water year, year or season that is still running (the newest reading falls inside it) is not plotted, because a few weeks of one season are not a year; the explanation under the chart says which. A last plotted year that rests on fewer than half the usual number of wells is flagged as probably still filling in as agencies report.</li>
         <li><b>Well's record reaches</b> (Data filters) keeps or drops whole wells by the first and last year of their record (for example, last reading in or after 2020) and leaves each kept well's readings alone. The <b>Period</b> control also trims the readings. The <b>minimum years</b> filter counts years with readings inside the Period.</li>
-        <li><b>Compare periods</b> (button above the chart) summarises two date ranges side by side, whatever the Period is, and shows the change between them.</li>
+        <li><b>Compare periods</b> (button above the chart, in both views) summarises two date ranges side by side and shows the change between them. Every number uses only the wells measured in both periods, so the change is never a change of wells; wells measured in only one period are counted and left out. By default each well's two periods also use only the calendar months it was read in both, so a change of season is not read as a change of level. <b>Chart only these wells</b> sets the other selected wells aside so the chart and composite show the same wells, and the composite line's change between the periods is added (click again to bring the others back). A and B are shaded on the chart.</li>
       </ul>
 
       <h3 id="h-elev">Depth and elevation</h3>
@@ -1606,6 +1609,8 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
           </ul>
           For depth to water, values are multiplied by −1, so a rising water table plots upward.</li>
         <li><b>Composite:</b> for each year, the median (dashed) and mean (solid) across the wells with a value that year (for matched wells, the robust and least-squares fits), with area weighting when it is on. A year with fewer wells than <i>Min. wells per year</i> (default 5) is left empty and its bar turns red. Years with fewer than 10 wells get hollow markers.</li>
+        <li><b>Change, first to last year</b> (the number above the chart, the report, the area summary): measured between the first and last plotted years that have at least 10 wells (all plotted years when fewer), so a thin year at either end, which has little to tie it to the rest, does not set the number.</li>
+        <li><b>Does the season matter?</b> The wells that also have winter readings (Nov–Feb) are refitted with their winter readings only and with their all-year values, the same wells over the same years, and the change from the first to the last year (years with at least 10 wells) is compared, for the whole record and for the last 30 years. If they differ by 5 ft or more and by a quarter of the all-year change, a caution above the chart gives both numbers and offers winter readings only: the usual cause is summer pumping that deepens readings more in some years than others. Tested on 161 areas, the older check that compared the cool and warm halves fired in 78% of them and was rarely right, so it was replaced.</li>
         <li><b>Uncertainty band:</b> 95% bootstrap range of the change since the first plotted year (so it is zero there). Groups of nearby wells (5 km grid cells, or HUC-10s in Area units) are resampled with replacement, not single wells, because wells close together share pumping and recharge (default 200 draws, reduced automatically for very large selections; Efron and Tibshirani, 1993). It shows how much the result depends on which wells happen to be in the set, not measurement error. In tests with clustered wells it covered the truth about 90% of the time (75% when single wells were resampled).</li>
         <li><b>Wells per year</b> (grey bars, right axis): the number of wells behind each plotted value (for matched wells, those connected to the rest).</li>
       </ol>
@@ -2618,6 +2623,15 @@ function buildSiteMaps(){
 buildSiteMaps();
 
 function seasonIsFullYear(){ return state.season.monthStart === 1 && state.season.monthEnd === 12; }
+// The year a month is filed under. A season that wraps the new year (Nov-Feb) is labelled by the year it ends in (winter 2020 =
+// Nov-Dec 2019 + Jan-Feb 2020). The water-year shift (Oct-Dec -> next year) applies to the full year, or to a season that lies
+// entirely within Oct-Dec. A contiguous season that crosses 1 October without wrapping (Apr-Oct irrigation, Sep-Nov) keeps its
+// calendar year, so the season is not cut in two (2026-12 review, finding 2).
+function seasonYear(year, month, ms, me){
+  if(ms > me) return month >= ms ? year + 1 : year;
+  if(state.waterYear && month >= 10 && (ms >= 10 || (ms === 1 && me === 12))) return year + 1;
+  return year;
+}
 
 // Bad-reading detector. A value is flagged only when it OVERSHOOTS the range of its two
 // neighbors (i.e. it is a spike, not part of a trend) AND all of these hold:
@@ -2944,7 +2958,7 @@ function yearSeriesForMonthRangeCompute(s, ms, me){
     if(!inRange(p.month)) continue;
     if(bad.size && bad.has(monthKey(p))) continue;
     // water year (Oct-Dec -> next year), and a range that wraps the new year (e.g. Nov-Feb): months before the wrap count toward the following year
-    const yr = ((state.waterYear && p.month >= 10) || (ms > me && p.month >= ms)) ? p.year + 1 : p.year;
+    const yr = seasonYear(p.year, p.month, ms, me);
     if(!byYear.has(yr)) byYear.set(yr, {sum:0, n:0});
     const acc = byYear.get(yr);
     // Weight each month by its own reading count, not equally — otherwise a month with 1 reading
@@ -2960,7 +2974,7 @@ function yearSeriesForMonthRangeCompute(s, ms, me){
   return out;
 }
 
-// Per-site trend (simple least-squares slope of yearly avg vs year) + per-site own mean (for
+// Per-site trend (Theil-Sen slope of yearly avg vs year) + per-site own mean (for
 // normalization) + years-of-record count. Re-run whenever the season filter changes, since all
 // three depend on which readings currently count as "this site's data".
 const siteTrend = new Float32Array(NSITES);   // ft/year change in depth-to-water (positive = water table declining)
@@ -2977,8 +2991,9 @@ function recomputeTrendAndMean(){
     const n = yrs.length;
     siteOwnMean[s] = sumV/n;
     if(n >= 3){
-      const denom = n*sumXX - sumX*sumX;
-      siteTrend[s] = denom !== 0 ? (n*sumXY - sumX*sumY)/denom : NaN;
+      // Theil-Sen (median of pairwise slopes), the estimator the composite and the trend table use (2026-12 review, finding 6)
+      const ts = OT.theilSen(yrs.map(p => p.year), yrs.map(p => p.avg));
+      siteTrend[s] = isFinite(ts.slope) ? ts.slope : NaN;
     } else {
       siteTrend[s] = NaN;
     }
@@ -4575,6 +4590,21 @@ function otDefaults(){ return { method:'fe', annual:'median', split:true, minN:5
 const OT_METHOD_LABEL = { units:'area units (ft)', fe:'matched wells (ft)', ns:'normal score (SGI-style)', z:'z-score', chain:'chain-linked change (ft)' };
 const otFeet = m => m === 'chain' || m === 'fe' || m === 'units';
 const OT_THIN = 10;   // years plotted from fewer wells than this get hollow markers
+// The latest season-year (water year, calendar year or labelled season) that has fully passed in the data: the newest reading is the
+// clock. A year still running holds a few weeks of one season, which is not a year (2026-12 review, finding 1), so it is not plotted.
+function otLastCompleteYear(){
+  const md = String((BOOT && BOOT.info && BOOT.info.maxDate) || ''); if(!/^\d{4}-\d{2}-\d{2}/.test(md)) return Infinity;
+  const my = +md.slice(0, 4), mm = +md.slice(5, 7), dd = +md.slice(8, 10), ms = state.season.monthStart, me = state.season.monthEnd;
+  // the last month (as year*12 + month) that has fully passed: the month of the newest reading counts only if that reading is on its last day
+  const lastFull = my * 12 + mm - (dd >= new Date(my, mm, 0).getDate() ? 0 : 1);
+  // the last month that belongs to season-year Y is (Y + ey, em)
+  let em, ey = 0;
+  if(ms === 1 && me === 12) em = state.waterYear ? 9 : 12;
+  else if(ms > me) em = me;                                  // wraps the new year: labelled by the year it ends in
+  else if(state.waterYear && ms >= 10){ em = me; ey = -1; }  // Oct-Dec season: months of Y-1 are filed under Y
+  else em = me;
+  return Math.floor((lastFull - em) / 12) - ey;
+}
 function otUnits(){ return otFeet(state.otp.method) ? 'ft' : 'SD'; }
 function candidatePoolForSchedule(){
   return Array.from(state.activeSet || []).filter(s => (siteMonthMap.get(s) || []).length);
@@ -4597,7 +4627,7 @@ function otAnnualRaw(s, ms, me, half){
     if(half && (half === 'w') !== OT_WARM(p.month)) continue;
     if(bad.size && bad.has(monthKey(p))) continue;
     // water year (Oct-Dec -> next year), and a range that wraps the new year (e.g. Nov-Feb): months before the wrap count toward the following year
-    const yr = ((state.waterYear && p.month >= 10) || (ms > me && p.month >= ms)) ? p.year + 1 : p.year;
+    const yr = seasonYear(p.year, p.month, ms, me);
     let a = by.get(yr); if(!a){ a = {v:[], n:0}; by.set(yr, a); }
     a.v.push(p.avg); a.n += p.n;
   }
@@ -4705,7 +4735,7 @@ function otCellWeights(maps, idx, km){
 // Matched wells: robust two-way fit  value(well, year) = a_well + b_year  over all wells at once (weighted median
 // polish for the median line, alternating least squares for the mean line). Only the part of the well/year network
 // connected to the best-measured year is used. b is shifted so the first reported year is 0.
-function otFixedEffects(maps, years, minN, km){
+function otFixedEffects(maps, years, minN, km, meanOnly){
   const L = years.length, W = maps.length, yi = new Map(years.map((y,i)=>[y,i]));
   const ow = [], ot = [], ov = [];
   for(let w=0; w<W; w++) maps[w].forEach((v,y)=>{ const t = yi.get(y); if(t !== undefined && isFinite(v)){ ow.push(w); ot.push(t); ov.push(v); } });
@@ -4741,7 +4771,7 @@ function otFixedEffects(maps, years, minN, km){
   // robust line: the same model fitted by iteratively reweighted least squares with Huber weights (c = 1.345 x robust
   // scale of the residuals), so outlying readings count less; replaces median polish, which is biased on unbalanced networks
   const M = {a: Float64Array.from(A.a), b: Float64Array.from(A.b)}, h = new Float64Array(N).fill(1);
-  for(let k=0; k<10; k++){
+  for(let k=0; !meanOnly && k<10; k++){
     const res = keep.map(i => Math.abs(ov[i] - M.a[ow[i]] - M.b[ot[i]]));
     const sc = Math.max(0.05, 1.4826 * OT.median(res)), c = 1.345 * sc;
     keep.forEach((i, j) => { h[i] = res[j] <= c ? 1 : c / res[j]; });
@@ -4753,6 +4783,27 @@ function otFixedEffects(maps, years, minN, km){
   if(first >= 0){ const m0 = M.b[first], a0 = A.b[first]; for(let t=0;t<L;t++) if(med[t] != null){ med[t] -= m0; mean[t] -= a0; } }
   byW.forEach((I, w) => { eff[w] = M.a[w] + (first >= 0 ? M.b[first] : 0); });
   return {med, mean, n, anchor:null, eff};
+}
+// Does the season change the answer? (2026-12 review, finding 3, rebuilt after testing on 161 areas.) The first version compared
+// cool-half and warm-half fits and fired in 78% of the areas that could be tested, mostly because the two halves rest on different wells and
+// years, not because the season matters. This one asks the question directly: the wells that also have winter readings (Nov-Feb) are refitted
+// with their winter readings only and with their all-year values, the same wells and the same years, and the headline change (median line,
+// years with at least OT_THIN wells in both) is compared over the whole span and the last 30 years. It warns when they differ by 5 ft or more
+// and by a quarter of the all-year change.
+function otSeasonCheck(used, years, o){
+  if(!seasonIsFullYear() || !otFeet(o.method) || o.method === 'chain') return null;
+  const fm = w => (o.method === 'fe' || o.method === 'units') ? (w.mapSeas || [w.mapDisp]) : [otMapOf(w)];
+  const keep = [], win = [];
+  used.forEach(w => { const w2 = otWell(w.site, 11, 2); if(w2.ok){ keep.push(w); win.push(w2); } });
+  if(keep.length < 20) return null;
+  const A = otCompose(keep.flatMap(fm), years, o.method, o.minN), W = otCompose(win.flatMap(fm), years, o.method, o.minN);
+  const idx = []; for(let t = 0; t < years.length; t++) if(A.med[t] != null && W.med[t] != null && A.n[t] >= OT_THIN && W.n[t] >= OT_THIN) idx.push(t);
+  if(idx.length < 8) return null;
+  const last = idx[idx.length - 1], span = j => { const a = idx[j]; return {from: years[a], to: years[last], all: A.med[last] - A.med[a], winter: W.med[last] - W.med[a]}; };
+  const full = span(0), j30 = idx.findIndex(t => years[t] >= years[last] - 30), recent = j30 > 0 ? span(j30) : null;
+  const gap = x => x ? Math.abs(x.winter - x.all) : 0, bad = x => x && gap(x) >= Math.max(5, 0.25 * Math.abs(x.all));
+  const show = bad(recent) && (!bad(full) || gap(recent) >= gap(full)) ? recent : bad(full) ? full : null;
+  return {wells: keep.length, of: used.length, full, recent, warn: !!show, show};
 }
 // HUC-10 of a well, from kriged/huc10.geojson (USGS WBD): the polygons load once in the background and each well is
 // located the first time it is asked for (h10Of), so only the wells in a composite are ever tested
@@ -5321,6 +5372,12 @@ function computeCompositeFresh(pool){
   used.forEach(w=>{ if(w.years[0] < y0) y0 = w.years[0]; if(w.years[w.years.length-1] > y1) y1 = w.years[w.years.length-1]; });
   const B = o.bin > 1 ? o.bin : 1;   // with 3- or 5-year steps only the steps' middle years carry values
   let years = []; for(let y=y0; y<=y1; y++) if(B === 1 || ((y - 1980) % B + B) % B === otBinMid(B)) years.push(y);
+  // a season-year that is still running (the newest reading falls inside it) is not plotted; say so (2026-12 review, finding 1)
+  let unfinished = null;
+  { const lastOk = otLastCompleteYear();
+    if(isFinite(lastOk) && years.length && years[years.length-1] > lastOk && years.some(y => y <= lastOk)){
+      const gone = years.filter(y => y > lastOk); years = years.filter(y => y <= lastOk);
+      unfinished = {years: gone, newest: String(BOOT.info.maxDate).slice(0, 10), wells: used.filter(w => gone.some(y => w.mapDisp.has(y))).length}; } }
   const maps = used.map(otMapOf);
   // the fit uses each well's season halves when they exist (see otSplitOn); lines per well still use the whole-year values
   const fitMaps = (o.method === 'fe' || o.method === 'units') ? used.flatMap(w => w.mapSeas || [w.mapDisp]) : maps;
@@ -5386,6 +5443,12 @@ function computeCompositeFresh(pool){
     composition = {lvl, dist, shift: warn ? Object.assign({}, tw, {rad, sAll}) : shift, warn, diag: {shift, tw, rad, sAll}};
     window._lastCompositionDiag = composition.diag;
   }catch(e){ console.warn('composition strip', e); }
+  let seasonCheck = null;
+  try{ seasonCheck = otSeasonCheck(used, years, o); }catch(e){ console.warn('season check', e); }
+  // reporting lag: the newest years are often thin because agencies have not yet sent their readings
+  let lag = null;
+  { const pl = []; years.forEach((y, i) => { if(comp.med[i] != null) pl.push(i); });
+    if(pl.length >= 8){ const last = pl[pl.length-1], typ = OT.median(pl.slice(-6, -1).map(i => comp.n[i])); if(typ >= 20 && comp.n[last] < 0.5 * typ) lag = {year: years[last], n: comp.n[last], typical: Math.round(typ)}; } }
   const ok = years.map((y,i)=>[y, comp.med[i]]).filter(p=>p[1] != null);
   const compTrend = ok.length > 3 ? Object.assign(OT.theilSen(ok.map(p=>p[0]), ok.map(p=>p[1])), {p:OT.mannKendall(ok.map(p=>p[1])).p, n:ok.length}) : null;
   const sl = used.map(w=>w.slope).filter(isFinite);
@@ -5394,7 +5457,7 @@ function computeCompositeFresh(pool){
     labels: years.map(String), xvals: years, qualifying: used.map(w=>w.site), perWell, wells: used,
     meanSeries: comp.mean, medianSeries: comp.med, nSeries: comp.n, anchorSeries: comp.anchor,
     minSeries: band ? band.lo : years.map(()=>null), maxSeries: band ? band.hi : years.map(()=>null), band,
-    scheduleUnits: years, compTrend, slopeStats, composition, unitsInfo,
+    scheduleUnits: years, compTrend, slopeStats, composition, unitsInfo, unfinished, lag, seasonCheck,
     despikeRemoved: used.reduce((acc,w)=>acc+flagCountForSite(w.site),0)
   });
 }
@@ -5474,6 +5537,9 @@ function updateExplainPanel(result, set, allExcluded){
     } else {
       const drawn = medianSeries.filter(v=>v!=null).length;
       parts.push(`${qualifying.length.toLocaleString()} of the ${poolSize.toLocaleString()} selected well(s) pass the record rules (${result.tooShort.toLocaleString()} too short); ${drawn} year(s) from ${labels[0]} to ${labels[labels.length-1]} have at least ${o.minN} wells` + (drawn < labels.length ? `, and ${labels.length - drawn} year(s) in between are left empty` : '') + `. The bars show how many wells are in each year; years with fewer than ${OT_THIN} wells have hollow markers and deserve caution.`);
+      if(result.unfinished) parts.push(`${state.waterYear ? 'Water year' : 'Year'} ${result.unfinished.years.join(', ')} is not finished (the newest reading is dated ${result.unfinished.newest}), so it is not plotted; ${result.unfinished.wells.toLocaleString()} wells already have a reading in it.`);
+      if(result.seasonCheck && result.seasonCheck.warn){ const x = result.seasonCheck.show; parts.push(`The same ${result.seasonCheck.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${x.winter >= 0 ? '+' : ''}${x.winter.toFixed(1)} ft from ${x.from} to ${x.to}, against ${x.all >= 0 ? '+' : ''}${x.all.toFixed(1)} ft for the all-year line, so the season matters here.`); }
+      if(result.lag) parts.push(`The last plotted year (${result.lag.year}) rests on ${result.lag.n.toLocaleString()} wells against a typical ${result.lag.typical.toLocaleString()} in the years before it: agencies report with a delay, so it may change as more readings arrive.`);
       if(result.spikeDropped) parts.push(`${result.spikeDropped} annual value(s) were dropped by the spike filter.`);
       if(despikeRemoved > 0) parts.push(`${despikeRemoved} likely bad reading(s) were excluded as data-entry errors.`);
       const u = otUnits();
@@ -5550,7 +5616,7 @@ function wvYearSeries(s){
   const by = new Map(), bad = monthFlagsFor(s);
   for(const p of months){
     if(inR && !inR(p.month)) continue;
-    const yr = ((state.waterYear && p.month >= 10) || (ms > me && p.month >= ms)) ? p.year + 1 : p.year;
+    const yr = seasonYear(p.year, p.month, ms, me);
     const a = by.get(yr) || {sum: 0, n: 0, flag: false}; a.sum += p.avg * p.n; a.n += p.n; if(bad.size && bad.has(monthKey(p))) a.flag = true; by.set(yr, a);
   }
   const cleanBy = new Map(clean.map(p => [p.year, p.avg]));
@@ -5726,7 +5792,7 @@ function wvGroupInfo(sites){
   groups.forEach(gr => { gr.label = `${gr.label} (${gr.n})`; });
   return {of, groups: groups.filter(gr => gr && gr.n)};
 }
-function wvTrendUp(s){   // ft/yr, + = water level rising (siteTrend is + = declining, least squares of yearly values)
+function wvTrendUp(s){   // ft/yr, + = water level rising (siteTrend is + = declining, Theil-Sen slope of yearly values)
   return siteNYears[s] >= 3 && isFinite(siteTrend[s]) ? -siteTrend[s] : NaN;
 }
 function wvSetStatLabels(view){
@@ -6492,7 +6558,7 @@ function hxTrendInit(){
 // from A to B. Positive change or trend = water rising (depth to water getting smaller). Wells are the selected wells that pass the
 // Data filters; the Period is ignored here, so a range outside it still works. Flagged readings, the Season, Water years and the
 // reading-quality filters apply as everywhere else.
-function hxCmpDefaults(){ return {a: [null, null], b: [null, null], stable: 0.5, minYears: 3, bands: true, rows: [], paired: [], sort: 'chg', dir: -1, token: 0, chart: null, init: false, counts: null}; }
+function hxCmpDefaults(){ return {a: [null, null], b: [null, null], stable: 0.5, minYears: 3, same: true, bands: true, rows: [], paired: [], sort: 'chg', dir: -1, token: 0, chart: null, init: false, counts: null}; }
 var hxCmp = hxCmp || hxCmpDefaults();   // hxInit runs before this file's top level, so hxCmpInit repeats this
 function hxCmpWells(){
   const click = state.clickSelectedSites, base = state.areaSelection && state._inAreaBase;
@@ -6515,7 +6581,7 @@ function hxWilcoxonP(d){   // two-sided signed-rank test, normal approximation w
 }
 // same rule as the composite: water years move Oct-Dec to the next year, and a season that wraps the new year (e.g. Nov-Feb)
 // counts as one year (winter 2020 = Nov-Dec 2019 + Jan-Feb 2020)
-function hxCmpYearOf(p){ const ms = state.season.monthStart, me = state.season.monthEnd; return ((state.waterYear && p.month >= 10) || (ms > me && p.month >= ms)) ? p.year + 1 : p.year; }
+function hxCmpYearOf(p){ return seasonYear(p.year, p.month, state.season.monthStart, state.season.monthEnd); }
 function hxCmpStats(pts, y0, y1){
   const by = new Map(); let n = 0, lo = Infinity, hi = -Infinity;
   for(const p of pts){ const y = hxCmpYearOf(p); if(y < y0 || y > y1) continue; const a = by.get(y) || [0, 0]; a[0] += p.dtw; a[1]++; by.set(y, a); n++; if(p.dtw < lo) lo = p.dtw; if(p.dtw > hi) hi = p.dtw; }
@@ -6530,7 +6596,7 @@ async function hxCmpCompute(){
   const token = ++hxCmp.token, sites = hxCmpWells(), status = document.getElementById('cmp-status');
   const [a0, a1] = hxCmp.a, [b0, b1] = hxCmp.b;
   if(![a0, a1, b0, b1].every(v => v != null && isFinite(v)) || a0 > a1 || b0 > b1){ status.textContent = 'Enter a from and to year for both periods.'; return; }
-  const keep = {vm: state.valueMode, nm: state.normalize, fr: wv.fullRecord, hf: wv.hideFlagged};
+  const keep = {vm: state.valueMode, nm: state.normalize, fr: wv.fullRecord, hf: wv.hideFlagged}, need0 = Math.max(1, hxCmp.minYears);
   const rows = [], t0 = performance.now();
   try{
     for(let i = 0; i < sites.length; i++){
@@ -6540,9 +6606,21 @@ async function hxCmpCompute(){
       state.valueMode = 'depth'; state.normalize = false; wv.fullRecord = true; wv.hideFlagged = true;
       let pts = null; try{ pts = wvRawSeries(sites[i]); }finally{ state.valueMode = keep.vm; state.normalize = keep.nm; wv.fullRecord = keep.fr; wv.hideFlagged = keep.hf; }
       if(!pts) continue;
-      const A = hxCmpStats(pts, a0, a1), B = hxCmpStats(pts, b0, b1); if(!A && !B) continue;
+      let A = hxCmpStats(pts, a0, a1), B = hxCmpStats(pts, b0, b1); if(!A && !B) continue;
+      // same months in both periods: only the calendar months this well was read in BOTH periods count, so a winter reading is never set
+      // against a summer one (2026-12 review, finding 5). A well that shares too few months keeps all its readings and is counted.
+      let mm = null;
+      if(hxCmp.same && A && B){
+        const ma = new Set(), mb = new Set();
+        for(const p of pts){ const y = hxCmpYearOf(p); if(y >= a0 && y <= a1) ma.add(p.month); if(y >= b0 && y <= b1) mb.add(p.month); }
+        const common = new Set([...ma].filter(m => mb.has(m)));
+        if(common.size === ma.size && common.size === mb.size) mm = 1;
+        else if(common.size){ const sub = pts.filter(p => common.has(p.month)), A2 = hxCmpStats(sub, a0, a1), B2 = hxCmpStats(sub, b0, b1);
+          if(A2 && B2 && A2.nYears >= need0 && B2.nYears >= need0){ A = A2; B = B2; mm = 1; } else mm = 0; }
+        else mm = 0;
+      }
       const r = SITES[sites[i]];
-      rows.push({site: sites[i], id: r[0], src: r[3] >= 0 ? SOURCES[r[3]] : '', A, B, chg: NaN, dslope: NaN});
+      rows.push({site: sites[i], id: r[0], src: r[3] >= 0 ? SOURCES[r[3]] : '', A, B, mm, chg: NaN, dslope: NaN});
     }
   } finally { state.valueMode = keep.vm; state.normalize = keep.nm; wv.fullRecord = keep.fr; wv.hideFlagged = keep.hf; }
   if(token !== hxCmp.token) return;
@@ -6557,23 +6635,42 @@ function hxCmpSummary(){
   const R = hxCmp.rows, need = Math.max(1, hxCmp.minYears), st = hxCmp.stable;
   const inA = R.filter(r => r.A && r.A.nYears >= need), inB = R.filter(r => r.B && r.B.nYears >= need);
   const pr = R.filter(r => isFinite(r.chg)), ch = pr.map(r => r.chg);
-  const per = L => { const sl = L.map(r => r.slope).filter(isFinite); return {n: L.length, mean: hxMedian(L.map(r => r.mean)), slope: hxMedian(sl), nSlope: sl.length, rise: sl.filter(v => v > st / 10).length, fall: sl.filter(v => v < -st / 10).length}; };
-  return {A: per(inA.map(r => r.A)), B: per(inB.map(r => r.B)), pairs: pr.length, med: hxMedian(ch), mean: ch.length ? ch.reduce((a, b) => a + b, 0) / ch.length : NaN, q1: hxQuant(ch, .25), q3: hxQuant(ch, .75),
+  // a trend counts as rising or falling when, over the length of its period, it moves more than the stable band (10 years: a tenth of the band per year)
+  const len = P => Math.max(1, P[1] - P[0] + 1), thr = P => st / len(P);
+  const per = (L, P) => { const sl = L.map(r => r.slope).filter(isFinite); return {n: L.length, mean: hxMedian(L.map(r => r.mean)), slope: hxMedian(sl), nSlope: sl.length, thr: thr(P), rise: sl.filter(v => v > thr(P)).length, fall: sl.filter(v => v < -thr(P)).length}; };
+  return {A: per(pr.map(r => r.A), hxCmp.a), B: per(pr.map(r => r.B), hxCmp.b), unmatched: hxCmp.same ? pr.filter(r => r.mm === 0).length : 0, nA: inA.length, nB: inB.length, pairs: pr.length, med: hxMedian(ch), mean: ch.length ? ch.reduce((a, b) => a + b, 0) / ch.length : NaN, q1: hxQuant(ch, .25), q3: hxQuant(ch, .75),
     up: ch.filter(v => v > st).length, down: ch.filter(v => v < -st).length, same: ch.filter(v => Math.abs(v) <= st).length, p: hxWilcoxonP(ch), dslope: hxMedian(pr.map(r => r.dslope).filter(isFinite)), onlyA: inA.length - pr.length, onlyB: inB.length - pr.length};
+}
+// the composite line itself between the two periods: the average of its plotted values in each (water) year range, so it
+// follows the Composite method, period and season already set; empty in the Wells view
+function hxCmpComposite(){
+  const r = window._lastComposite; if(!r || !r.xvals || !r.xvals.length || state.showAllWells || !hxCmp.pairOnly) return null;
+  const [a0, a1] = hxCmp.a, [b0, b1] = hxCmp.b; if([a0, a1, b0, b1].some(v => v == null)) return null;
+  const ft = otUnits() === 'ft', unit = ft ? 'ft' : 'SD units', up = !ft || state.valueMode === 'elevation' ? 1 : -1;
+  const robust = r.medianSeries, mean = r.meanSeries;
+  const avg = (ser, y0, y1) => { const v = []; r.xvals.forEach((x, i) => { if(x >= y0 && x <= y1 && ser && ser[i] != null && isFinite(ser[i])) v.push(ser[i]); }); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : NaN; };
+  const per = (y0, y1) => { const n = r.xvals.filter(x => x >= y0 && x <= y1).length, w = []; r.xvals.forEach((x, i) => { if(x >= y0 && x <= y1 && r.nSeries && r.nSeries[i] != null) w.push(r.nSeries[i]); });
+    return {v: avg(robust, y0, y1), v2: avg(mean, y0, y1), n, w: w.length ? Math.round(w.reduce((p, q) => p + q, 0) / w.length).toLocaleString() : '–'}; };
+  const A = per(a0, a1), B = per(b0, b1), d = (B.v - A.v) * up, d2 = (B.v2 - A.v2) * up;
+  const fmt = v => isFinite(v) ? v.toFixed(ft ? 1 : 2) : '–', sg = v => isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(ft ? 1 : 2) + (ft ? ' ft' : ' SD') : 'no plotted years in one period: widen the Period';
+  const word = v => !isFinite(v) ? '' : Math.abs(v) < (ft ? 0.05 : 0.005) ? ' (no change)' : v > 0 ? ' (rose)' : ' (fell)';
+  return {unit, A, B, fmt, label: 'median', label2: 'mean', chg: sg(d) + word(d), chg2: sg(d2) + word(d2), riseMedian: d, riseMean: d2};
 }
 function hxCmpRender(){
   const S = hxCmpSummary(), f1 = v => isFinite(v) ? v.toFixed(1) : '–', f2 = v => isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(2) : '–', fn = v => v.toLocaleString();
   const [a0, a1] = hxCmp.a, [b0, b1] = hxCmp.b;
   document.getElementById('cmp-status').textContent = `${fn(hxCmp.counts.wells)} wells selected and passing the Data filters; ${fn(S.A.n)} have at least ${hxCmp.minYears} years of readings in A, ${fn(S.B.n)} in B, ${fn(S.pairs)} in both (computed in ${hxCmp.counts.secs.toFixed(1)} s).`;
-  const T = document.getElementById('cmp-summary');
-  T.innerHTML = `<thead><tr><th></th><th>A: ${a0}–${a1}</th><th>B: ${b0}–${b1}</th><th>B compared with A</th></tr></thead><tbody>`
-    + `<tr><td>Wells with data</td><td>${fn(S.A.n)}</td><td>${fn(S.B.n)}</td><td>${fn(S.pairs)} in both</td></tr>`
-    + `<tr><td>Median depth to water (ft)</td><td>${f1(S.A.mean)}</td><td>${f1(S.B.mean)}</td><td>different wells in each column; see the change below</td></tr>`
-    + `<tr><td>Median trend (ft/yr, + = rising)</td><td>${f2(S.A.slope)}</td><td>${f2(S.B.slope)}</td><td>${f2(S.dslope)} (same wells, B minus A)</td></tr>`
-    + `<tr><td title="A trend counts as rising or falling when it is beyond a tenth of the stable band per year">Wells rising / falling (trend beyond ±${(hxCmp.stable / 10).toFixed(2)} ft/yr)</td><td>${fn(S.A.rise)} / ${fn(S.A.fall)}</td><td>${fn(S.B.rise)} / ${fn(S.B.fall)}</td><td></td></tr>`
+  const T = document.getElementById('cmp-summary'), C = hxCmpComposite(), np = fn(S.pairs);
+  T.innerHTML = `<thead><tr><th>Only the ${np} wells measured in both periods</th><th>A: ${a0}–${a1}</th><th>B: ${b0}–${b1}</th><th>B compared with A</th></tr></thead><tbody>`
+    + `<tr><td>Wells</td><td colspan="3">${np} measured in both (at least ${hxCmp.minYears} years in each). Left out: ${fn(S.nA - S.pairs)} measured only in A, ${fn(S.nB - S.pairs)} only in B.</td></tr>`
+    + `<tr><td>Months</td><td colspan="3">${hxCmp.same ? `Each well's two periods use only the calendar months it was read in both, so a winter reading is never set against a summer one.` + (S.unmatched ? ` ${fn(S.unmatched)} of the ${np} wells share too few months to match and use all their readings.` : '') : `All readings count, so a well read in different seasons in the two periods can show a seasonal difference as change (tick "Same months in both periods" to remove it).`}</td></tr>`
+    + `<tr><td>Median depth to water (ft)</td><td>${f1(S.A.mean)}</td><td>${f1(S.B.mean)}</td><td>${isFinite(S.A.mean) && isFinite(S.B.mean) ? (S.B.mean >= S.A.mean ? f1(S.B.mean - S.A.mean) + ' ft deeper' : f1(S.A.mean - S.B.mean) + ' ft shallower') : ''}</td></tr>`
+    + `<tr><td>Median trend (ft/yr, + = rising)</td><td>${f2(S.A.slope)}</td><td>${f2(S.B.slope)}</td><td>${f2(S.dslope)} (median of each well's B minus A)</td></tr>`
+    + `<tr><td title="A trend counts as rising or falling when, over the length of its period, it moves more than the stable band">Wells rising / falling (trend that moves more than ±${hxCmp.stable} ft over the period: beyond ±${S.A.thr.toFixed(2)} ft/yr in A, ±${S.B.thr.toFixed(2)} ft/yr in B)</td><td>${fn(S.A.rise)} / ${fn(S.A.fall)}</td><td>${fn(S.B.rise)} / ${fn(S.B.fall)}</td><td></td></tr>`
+    + (C ? `<tr><td>Composite line of these ${np} wells (${C.unit} on the chart's scale; average of the plotted years)</td><td>${C.fmt(C.A.v)}</td><td>${C.fmt(C.B.v)}</td><td>${C.chg}</td></tr>` : '')
     + `<tr class="cmp-key"><td>Change in level, same wells (ft)</td><td colspan="3">median <b>${f2(S.med)}</b> (middle half ${f2(S.q1)} to ${f2(S.q3)}), mean ${f2(S.mean)}; `
     + `<b>${fn(S.up)}</b> rose by more than ${hxCmp.stable} ft, <b>${fn(S.down)}</b> fell, ${fn(S.same)} within ±${hxCmp.stable} ft`
-    + (isFinite(S.p) ? `; Wilcoxon signed-rank p ${S.p < 0.0001 ? '< 0.0001' : S.p.toFixed(4)}` : '') + `</td></tr></tbody>`;
+    + (isFinite(S.p) ? `; Wilcoxon signed-rank p ${S.p < 0.0001 ? '< 0.0001' : S.p.toFixed(4)} (wells are treated as independent, so wells close together make it look surer than it is)` : '') + `</td></tr></tbody>`;
   hxCmpHist(); hxCmpTable();
 }
 function hxCmpHist(){
@@ -6588,7 +6685,7 @@ function hxCmpHist(){
 }
 function hxCmpTable(){
   const k = hxCmp.sort, d = hxCmp.dir, get = r => k === 'id' ? r.id : k === 'src' ? r.src : k === 'chg' ? r.chg : k === 'dslope' ? r.dslope : (k[0] === 'A' || k[0] === 'B') && r[k[0]] ? r[k[0]][k.slice(1)] : NaN;
-  const R = hxCmp.rows.slice().sort((a, b) => { const x = get(a), y = get(b), nx = typeof x === 'number' && !isFinite(x), ny = typeof y === 'number' && !isFinite(y); if(nx !== ny) return nx ? 1 : -1; return (typeof x === 'string' ? x.localeCompare(y, undefined, {numeric: true}) : x - y) * d; });
+  const R = hxCmp.rows.filter(r => isFinite(r.chg)).sort((a, b) => { const x = get(a), y = get(b), nx = typeof x === 'number' && !isFinite(x), ny = typeof y === 'number' && !isFinite(y); if(nx !== ny) return nx ? 1 : -1; return (typeof x === 'string' ? x.localeCompare(y, undefined, {numeric: true}) : x - y) * d; });
   const f1 = v => isFinite(v) ? v.toFixed(1) : '–', f2 = v => isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(2) : '–', MAX = 2000;
   const cell = (P) => P ? `<td>${P.nYears}</td><td>${f1(P.mean)}</td><td>${f2(P.slope)}</td>` : '<td>–</td><td>–</td><td>–</td>';
   document.getElementById('cmp-body').innerHTML = R.slice(0, MAX).map(r => `<tr data-s="${r.site}"><td>${escHtml(String(r.id))}</td><td>${escHtml(r.src)}</td>${cell(r.A)}${cell(r.B)}<td class="${!isFinite(r.chg) ? '' : r.chg > 0 ? 'tr-up' : 'tr-dn'}">${f2(r.chg)}</td><td>${f2(r.dslope)}</td></tr>`).join('')
@@ -6598,28 +6695,36 @@ function hxCmpTable(){
 function hxCmpCsv(){
   const r1 = (v, n) => isFinite(v) ? Math.round(v * n) / n : '';
   const [a0, a1] = hxCmp.a, [b0, b1] = hxCmp.b, P = (p, key, n) => p ? r1(p[key], n) : '';
-  const rows = [['well_id', 'source', 'longitude', 'latitude', `A_${a0}_${a1}_years_with_data`, `A_readings`, `A_mean_depth_to_water_ft`, `A_trend_ft_per_yr_positive_is_rising`, `B_${b0}_${b1}_years_with_data`, `B_readings`, `B_mean_depth_to_water_ft`, `B_trend_ft_per_yr_positive_is_rising`, 'change_in_level_A_to_B_ft_positive_is_rising', 'change_in_trend_ft_per_yr']];
-  hxCmp.rows.forEach(r => { const s = SITES[r.site]; rows.push([r.id, r.src, s[1], s[2], r.A ? r.A.nYears : '', r.A ? r.A.n : '', P(r.A, 'mean', 100), P(r.A, 'slope', 1000), r.B ? r.B.nYears : '', r.B ? r.B.n : '', P(r.B, 'mean', 100), P(r.B, 'slope', 1000), r1(r.chg, 100), r1(r.dslope, 1000)]); });
+  const rows = [['well_id', 'source', 'longitude', 'latitude', `A_${a0}_${a1}_years_with_data`, `A_readings`, `A_mean_depth_to_water_ft`, `A_trend_ft_per_yr_positive_is_rising`, `B_${b0}_${b1}_years_with_data`, `B_readings`, `B_mean_depth_to_water_ft`, `B_trend_ft_per_yr_positive_is_rising`, 'change_in_level_A_to_B_ft_positive_is_rising', 'change_in_trend_ft_per_yr', 'months_matched']];
+  hxCmp.rows.filter(r => isFinite(r.chg)).forEach(r => { const s = SITES[r.site]; rows.push([r.id, r.src, s[1], s[2], r.A ? r.A.nYears : '', r.A ? r.A.n : '', P(r.A, 'mean', 100), P(r.A, 'slope', 1000), r.B ? r.B.nYears : '', r.B ? r.B.n : '', P(r.B, 'mean', 100), P(r.B, 'slope', 1000), r1(r.chg, 100), r1(r.dslope, 1000), r.mm === 1 ? 'yes' : r.mm === 0 ? 'no (too few shared months; all readings used)' : 'off']); });
   downloadCsv(wvCsvName().replace('hydrographs', `comparison_${a0}-${a1}_vs_${b0}-${b1}`), rows);
 }
 // the two periods are shaded on the main chart (A blue, B amber)
+// pixel span of a year range on either x axis: a linear (date) axis, or the composite's category axis of plotted years
+function hxBandPx(x, p){
+  if(x.type === 'linear') return [x.getPixelForValue(p[0]), x.getPixelForValue(p[1] + 1)];
+  const r = window._lastComposite; if(!r || !r.xvals || !r.xvals.length) return null;
+  const idx = r.xvals.map((v, i) => [v, i]).filter(([v]) => v >= p[0] && v <= p[1]).map(([, i]) => i); if(!idx.length) return null;
+  const half = r.xvals.length > 1 ? Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0)) / 2 : 10;
+  return [x.getPixelForValue(idx[0]) - half, x.getPixelForValue(idx[idx.length - 1]) + half];
+}
 function hxBandsPluginDef(){ return {id: 'hxBands', beforeDatasetsDraw(ch){
   if(ch !== chart || !hxCmp.bands || hxCmp.a[0] == null || hxCmp.b[0] == null) return;
-  const x = ch.scales && ch.scales.x, ca = ch.chartArea; if(!x || !ca || x.type !== 'linear') return;
+  const x = ch.scales && ch.scales.x, ca = ch.chartArea; if(!x || !ca || (x.type !== 'linear' && x.type !== 'category')) return;
   const c = ch.ctx; c.save();
   [[hxCmp.a, 'rgba(47,127,193,.13)', 'rgba(47,127,193,.9)', 'A'], [hxCmp.b, 'rgba(230,159,0,.16)', 'rgba(190,120,0,.95)', 'B']].forEach(([p, fill, ink, lab]) => {
     if(p[0] == null || p[1] == null) return;
-    const x0 = Math.max(ca.left, x.getPixelForValue(p[0])), x1 = Math.min(ca.right, x.getPixelForValue(p[1] + 1)); if(!(x1 > x0)) return;
+    const px = hxBandPx(x, p); if(!px) return; const x0 = Math.max(ca.left, px[0]), x1 = Math.min(ca.right, px[1]); if(!(x1 > x0)) return;
     c.fillStyle = fill; c.fillRect(x0, ca.top, x1 - x0, ca.bottom - ca.top);
   });
   c.restore();
 }, afterDatasetsDraw(ch){   // labels on top of the well lines
   if(ch !== chart || !hxCmp.bands || hxCmp.a[0] == null || hxCmp.b[0] == null) return;
-  const x = ch.scales && ch.scales.x, ca = ch.chartArea; if(!x || !ca || x.type !== 'linear') return;
+  const x = ch.scales && ch.scales.x, ca = ch.chartArea; if(!x || !ca || (x.type !== 'linear' && x.type !== 'category')) return;
   const c = ch.ctx; c.save(); c.font = '700 12px system-ui, sans-serif';
   [[hxCmp.a, 'rgba(47,127,193,1)', 'A', 0], [hxCmp.b, 'rgba(190,120,0,1)', 'B', 19]].forEach(([p, ink, lab, dy]) => {   // B one row lower so the two never overlap
     if(p[0] == null || p[1] == null) return; const t = lab + ' ' + p[0] + '–' + p[1], w = c.measureText(t).width;
-    let x0 = Math.max(ca.left, x.getPixelForValue(p[0])); if(x0 >= ca.right) return; x0 = Math.min(x0, ca.right - w - 10);
+    const px = hxBandPx(x, p); if(!px) return; let x0 = Math.max(ca.left, px[0]); if(x0 >= ca.right) return; x0 = Math.min(x0, ca.right - w - 10);
     c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(x0 + 3, ca.top + 3 + dy, w + 6, 16); c.fillStyle = ink; c.fillText(t, x0 + 6, ca.top + 15 + dy);
   });
   c.restore();
@@ -6627,12 +6732,23 @@ function hxBandsPluginDef(){ return {id: 'hxBands', beforeDatasetsDraw(ch){
 function hxCmpFill(){
   const set = (id, v) => { document.getElementById(id).value = v == null ? '' : v; };
   set('cmp-a0', hxCmp.a[0]); set('cmp-a1', hxCmp.a[1]); set('cmp-b0', hxCmp.b[0]); set('cmp-b1', hxCmp.b[1]); set('cmp-stable', hxCmp.stable); set('cmp-miny', hxCmp.minYears);
-  document.getElementById('cmp-bands').checked = hxCmp.bands;
+  document.getElementById('cmp-bands').checked = hxCmp.bands; document.getElementById('cmp-same').checked = hxCmp.same !== false;
 }
 function hxCmpPreset(n){
   let last = -Infinity; hxCmpWells().forEach(s => { const y = SITES[s][7]; if(y != null && y > last) last = y; });
   if(!isFinite(last)) last = new Date().getFullYear();
   hxCmp.b = [last - n + 1, last]; hxCmp.a = [last - 2 * n + 1, last - n]; hxCmpFill();
+}
+// set every other selected well aside so the chart (and the composite) shows only the wells measured in both periods
+function hxCmpPairOnly(on){
+  const btn = document.getElementById('cmp-pairs');
+  if(on){
+    const keep = new Set(hxCmp.rows.filter(r => isFinite(r.chg)).map(r => r.site)); if(!keep.size){ toast('No well is measured in both periods.'); return; }
+    hxCmp.setAside = []; (state.activeSet || new Set()).forEach(s => { if(!keep.has(s) && !state.excludedSites.has(s)){ state.excludedSites.add(s); hxCmp.setAside.push(s); } });
+    hxCmp.pairOnly = true; toast(`Chart limited to the ${keep.size.toLocaleString()} wells measured in both periods.`);
+  } else { (hxCmp.setAside || []).forEach(s => state.excludedSites.delete(s)); hxCmp.setAside = []; hxCmp.pairOnly = false; }
+  if(btn) btn.textContent = hxCmp.pairOnly ? 'Show all selected wells again' : 'Chart only these wells';
+  state._selSig = null; recomputeActiveSet(); renderChart(); setTimeout(() => { if(!document.getElementById('cmp-modal').classList.contains('hidden')) hxCmpRender(); }, 300);
 }
 function hxCmpOpen(){
   if(!state.areaSelection && !state.clickSelectedSites.size){ toast('Choose an area or wells first.'); return; }
@@ -6642,18 +6758,20 @@ function hxCmpOpen(){
 function hxCmpInit(){
   const m = document.getElementById('cmp-modal'); if(!m) return; if(!hxCmp) hxCmp = hxCmpDefaults(); hxCmp.init = true;
   document.getElementById('btn-compare').addEventListener('click', hxCmpOpen);
+  const bc = document.getElementById('btn-compare-c'); if(bc) bc.addEventListener('click', hxCmpOpen);
   const hide = () => m.classList.add('hidden');
   document.getElementById('cmp-close').addEventListener('click', hide); m.addEventListener('click', e => { if(e.target === m) hide(); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.classList.contains('hidden')) hide(); });
   document.getElementById('cmp-csv').addEventListener('click', hxCmpCsv);
+  document.getElementById('cmp-pairs').addEventListener('click', () => hxCmpPairOnly(!hxCmp.pairOnly));
   let tmr = null;
   const changed = () => { const n = id => { const v = document.getElementById(id).value.trim(); return v === '' ? null : +v; };
     hxCmp.a = [n('cmp-a0'), n('cmp-a1')]; hxCmp.b = [n('cmp-b0'), n('cmp-b1')];
     hxCmp.stable = Math.max(0, n('cmp-stable') ?? 0.5); hxCmp.minYears = Math.max(1, Math.min(30, Math.round(n('cmp-miny') ?? 3)));
-    hxCmp.bands = document.getElementById('cmp-bands').checked; try{ if(chart) chart.draw(); }catch(e){}
+    hxCmp.same = document.getElementById('cmp-same').checked; hxCmp.bands = document.getElementById('cmp-bands').checked; try{ if(chart) chart.draw(); }catch(e){}
     clearTimeout(tmr); tmr = setTimeout(hxCmpCompute, 400); };
   ['cmp-a0', 'cmp-a1', 'cmp-b0', 'cmp-b1', 'cmp-stable', 'cmp-miny'].forEach(id => document.getElementById(id).addEventListener('input', changed));
-  document.getElementById('cmp-bands').addEventListener('change', changed);
+  document.getElementById('cmp-bands').addEventListener('change', changed); document.getElementById('cmp-same').addEventListener('change', changed);
   m.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => { hxCmpPreset(+b.dataset.preset); changed(); }));
   document.getElementById('cmp-table').addEventListener('click', e => {
     const th = e.target.closest('th[data-k]');
@@ -6783,15 +6901,21 @@ function ocoMaybe(){
 let compChart = null;
 function renderCompBanner(result){
   const el = document.getElementById('comp-banner'); if(!el) return;
-  const C = result && result.composition;
-  if(!C || !C.warn || !chart || state.showAllWells){ el.style.display = 'none'; return; }
-  const S = C.shift, o = state.otp;
-  el.style.display = 'block';
-  el.innerHTML = `<b>Caution:</b> around ${S.from}–${S.to} the wells measured sit in a different part of the area and behave differently from the rest (often because pumping differs between the two), so the line there follows those wells rather than the whole area (details under the chart). ` +
-    (o.method !== 'units' ? '<a id="cb-units" style="cursor:pointer; color:var(--accent);">Switch to Area units</a> · ' : 'Area units is on. ') +
-    (o.fixed ? `Fixed well set is on (${o.fixed}%).` : '<a id="cb-fixed" style="cursor:pointer; color:var(--accent);">Compare with a fixed well set (70%)</a>');
+  const C = result && result.composition, H = result && result.seasonCheck && result.seasonCheck.warn ? result.seasonCheck : null;
+  const cw = !!(C && C.warn);
+  if((!cw && !H) || !chart || state.showAllWells){ el.style.display = 'none'; return; }
+  const o = state.otp; let html = '';
+  if(cw){ const S = C.shift;
+    html += `<div><b>Caution:</b> around ${S.from}–${S.to} the wells measured sit in a different part of the area and behave differently from the rest (often because pumping differs between the two), so the line there follows those wells rather than the whole area (details under the chart). ` +
+      (o.method !== 'units' ? '<a id="cb-units" style="cursor:pointer; color:var(--accent);">Switch to Area units</a> · ' : 'Area units is on. ') +
+      (o.fixed ? `Fixed well set is on (${o.fixed}%).` : '<a id="cb-fixed" style="cursor:pointer; color:var(--accent);">Compare with a fixed well set (70%)</a>') + '</div>'; }
+  if(H){ const x = H.show, dep = state.valueMode !== 'elevation', f = v => (v >= 0 ? '+' : '') + v.toFixed(1);
+    html += `<div${cw ? ' style="margin-top:4px;"' : ''}><b>Caution:</b> the same ${H.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${f(x.winter)} ft from ${x.from} to ${x.to}, against ${f(x.all)} ft for the all-year line${dep ? ' (+ = deeper)' : ''}: the season matters here (often summer pumping), so the all-year line is partly a seasonal effect. ` +
+      '<a id="cb-winter" style="cursor:pointer; color:var(--accent);">Use winter readings only (Nov–Feb)</a></div>'; }
+  el.style.display = 'block'; el.innerHTML = html;
   const u = document.getElementById('cb-units'); if(u) u.onclick = () => { state.otp.method = 'units'; syncOtUi(); renderChart(); };
   const f = document.getElementById('cb-fixed'); if(f) f.onclick = () => { state.otp.fixed = 70; syncOtUi(); renderChart(); };
+  const w = document.getElementById('cb-winter'); if(w) w.onclick = () => setSeasonRange(11, 2, document.querySelector('.season-btn[data-ms="11"][data-me="2"]'));
 }
 function renderCompStrip(result){
   try{ renderCompBanner(result); }catch(e){}
@@ -7194,8 +7318,9 @@ function renderChart(){
     mEl.textContent = window._lastSeasonOverlays.map(ov=>{ const [f,l] = firstLast(ov.medianSeries); return ov.label.slice(0,3)+' '+fmtChg(f,l); }).join(' · ');
     mEl.title = 'Median change, first to last plotted year, per season';
   } else {
-    const [f,l] = firstLast(medianSeries);
-    mEl.textContent = fmtChg(f,l); mEl.title = 'Composite median, last plotted year minus first';
+    const [fi, li] = hxFirstLast(medianSeries, nSeries);
+    mEl.textContent = fi >= 0 ? fmtChg(medianSeries[fi], medianSeries[li]) : '–';
+    mEl.title = fi >= 0 ? `Composite median in ${xvals[li]} minus ${xvals[fi]}: the first and last plotted years with at least ${OT_THIN} wells (all plotted years when fewer), so a thin year at either end does not set the number` : '';
   }
 
   window._lastComposite = {labels, xvals, meanSeries, medianSeries, minSeries, maxSeries, nSeries, anchorSeries: result.anchorSeries, band: result.band, qualifying, poolSize, perWell, wells: result.wells, ids: qualifying.map(s=>SITES[s][0]), method: o.method, compTrend: result.compTrend, prov: null};
@@ -7894,12 +8019,80 @@ async function apiLoadClusters(){
   // static NMBGMR pairs that the API did not return still de-duplicate sensibly
   otherOfNmbgmr.forEach((list, n)=> list.forEach(o=>{ if(!clusterInfo.has(o.idx)){ clusterDropSet.add(o.idx); if(!clusterKeep.has(o.idx)) clusterKeep.set(o.idx, n); } }));
   clusterKeep.forEach((k, s) => { let t = k, guard = 0; while(clusterKeep.has(t) && guard++ < 20) t = clusterKeep.get(t); if(t === s){ clusterKeep.delete(s); clusterDropSet.delete(s); } else clusterKeep.set(s, t); });
+  try{ hxDupApply(); }catch(e){ console.warn('duplicate wells', e); }
   apiState.clusters = {n:nClusters, wells:clusterPeers.size};
   refreshMultiRings(); mergeApplied = null; if(!syncMerge()) recomputeActiveSet(); renderLegend();
   const el = document.getElementById('multi-count'); if(el) el.textContent = isFinite(apiState.clusters.wells) ? apiState.clusters.wells.toLocaleString() : '';
+  hxDupShow();
   return apiState.clusters;
 }
 
+/* ---- B2. Duplicate wells found by position (2026-12) ----
+   Two wells within HX_DUP_M metres are the same well recorded twice only if their depths do not differ: when both depths are known and
+   differ (more than 1 ft and 1 %) they are different wells, whatever their readings do (user, 2026-12-01: "if depths differ they are
+   different"; nested piezometers have equal heads and are still separate wells). With the depths equal or one of them missing, they are
+   the same well when (a) their readings agree (at least 3 months both have, median difference within 0.5 ft and at least two thirds of
+   those months within 0.5 ft) or (b) the depths are equal and nothing contradicts it (fewer than 3 shared months). Equal depths with
+   readings that disagree is two wells. The pairs join the cross-agency clusters above: the same keep-one-well rule (NMBGMR where present,
+   else the longest record) and the same merge of readings (mergeClusterRows), so this works inside one agency too. */
+const HX_DUP_M = 10, HX_DUP_FT = 0.5;
+var hxDup = {built: false, pairs: [], comps: [], stats: null};
+function hxDupDepthSame(a, b){ if(!(a > 0) || !(b > 0)) return false; const d = Math.abs(a - b); return d <= 1 || d / Math.max(a, b) <= 0.01; }
+function hxDupBuild(){
+  if(hxDup.built) return hxDup;
+  const cell = 0.0001, g = new Map(), key = (i, j) => i + ',' + j;
+  for(let s = 0; s < NSITES; s++){ const r = SITES[s]; if(r[1] == null || r[2] == null) continue; const k = key(Math.floor(r[1] / cell), Math.floor(r[2] / cell)); let a = g.get(k); if(!a){ a = []; g.set(k, a); } a.push(s); }
+  const cand = [], seen = new Set();
+  const dist = (a, b) => { const A = SITES[a], B = SITES[b], c = Math.cos((A[2] + B[2]) / 2 * Math.PI / 180); return Math.hypot((A[1] - B[1]) * c * 111320, (A[2] - B[2]) * 110540); };
+  g.forEach((list, k) => { const [ci, cj] = k.split(',').map(Number);
+    for(let di = -1; di <= 1; di++) for(let dj = -1; dj <= 1; dj++){ const L2 = g.get(key(ci + di, cj + dj)); if(!L2) continue;
+      for(const a of list) for(const b of L2){ if(a >= b) continue; const pk = a * 100000 + b; if(seen.has(pk)) continue; const d = dist(a, b); if(d > HX_DUP_M) continue; seen.add(pk); cand.push([a, b, d]); } } });
+  const need = new Set(); cand.forEach(c => { need.add(c[0]); need.add(c[1]); });
+  const mon = new Map(); for(const r of SITE_MONTH){ if(!need.has(r[0])) continue; let m = mon.get(r[0]); if(!m){ m = new Map(); mon.set(r[0], m); } m.set(r[1] * 12 + r[2], r[3]); }
+  const pairs = [];
+  cand.forEach(([a, b, d]) => {
+    const ma = mon.get(a), mb = mon.get(b); let n = 0, within = 0; const diffs = [];
+    if(ma && mb) ma.forEach((v, m) => { const u = mb.get(m); if(u != null){ n++; diffs.push(u - v); if(Math.abs(u - v) <= HX_DUP_FT) within++; } });
+    let md = null; if(n){ diffs.sort((x, y) => x - y); md = n % 2 ? diffs[(n - 1) / 2] : (diffs[n / 2 - 1] + diffs[n / 2]) / 2; }
+    const hist = n < 3 ? 'none' : (Math.abs(md) <= HX_DUP_FT && within / n >= 2 / 3) ? 'match' : 'differ', da = SITES[a][4], db = SITES[b][4];
+    const ds = hxDupDepthSame(da, db), depthsDiffer = da > 0 && db > 0 && !ds;
+    const dup = !depthsDiffer && (hist === 'match' || (hist === 'none' && ds));
+    pairs.push({a, b, d, n, md, within, hist, ds, depthsDiffer, dup, why: !dup ? '' : hist === 'match' ? (ds ? 'same depth and same readings' : 'same readings (one depth is missing)') : 'same depth (no months in common to compare)'});
+  });
+  // components of duplicate pairs
+  const par = new Map(), f = x => { if(!par.has(x)) par.set(x, x); while(par.get(x) !== x){ par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
+  pairs.forEach(p => { if(p.dup){ const ra = f(p.a), rb = f(p.b); if(ra !== rb) par.set(ra, rb); } });
+  const comp = new Map(); [...par.keys()].forEach(x => { const r = f(x); if(!comp.has(r)) comp.set(r, []); comp.get(r).push(x); });
+  Object.assign(hxDup, {built: true, pairs, comps: [...comp.values()].map(m => ({members: m.sort((x, y) => x - y)})), stats: null});   // mutate, never reassign: window.__hx.dup holds this object
+  return hxDup;
+}
+function hxDupApply(){
+  const D = hxDupBuild(); if(!D.comps.length){ D.stats = {pairs: D.pairs.length, dupPairs: 0, groups: 0, wellsMerged: 0, newWells: 0}; return D; }
+  const rootOf = s => { let t = s, k = 0; while(clusterKeep.has(t) && k++ < 20) t = clusterKeep.get(t); return t; };
+  let groups = 0, wellsMerged = 0, newWells = 0;
+  D.comps.forEach(c => {
+    const roots = [...new Set(c.members.map(rootOf))];
+    wellsMerged += c.members.length - 1;
+    if(roots.length < 2){ c.keep = roots[0]; return; }
+    const keep = roots.slice().sort((a, b) => (src_isNmbgmr(b) - src_isNmbgmr(a)) || ((SITES[b][5] || 0) - (SITES[a][5] || 0)) || a - b)[0];
+    c.keep = keep; groups++;
+    roots.forEach(r => { if(r === keep) return; newWells++; clusterKeep.set(r, keep); clusterDropSet.add(r); clusterKeep.forEach((k, s) => { if(k === r) clusterKeep.set(s, keep); }); });
+  });
+  D.stats = {pairs: D.pairs.length, dupPairs: D.pairs.filter(p => p.dup).length, differPairs: D.pairs.filter(p => p.hist === 'differ' && p.ds).length, groups: D.comps.length, wellsMerged, newWells, byReason: D.pairs.filter(p => p.dup).reduce((o, p) => (o[p.why] = (o[p.why] || 0) + 1, o), {})};
+  return D;
+}
+function hxDupRows(){
+  const D = hxDupBuild(), rows = [['well_id_1', 'source_1', 'depth_ft_1', 'well_id_2', 'source_2', 'depth_ft_2', 'metres_apart', 'why_the_same_well', 'months_in_common', 'median_difference_ft', 'months_within_0.5_ft', 'merged_into_well_id']];
+  const root = s => { let t = s, k = 0; while(clusterKeep.has(t) && k++ < 20) t = clusterKeep.get(t); return t; }, src = s => SITES[s][3] >= 0 ? SOURCES[SITES[s][3]] : '', dep = s => SITES[s][4] == null ? '' : SITES[s][4];
+  D.pairs.filter(p => p.dup).forEach(p => rows.push([SITES[p.a][0], src(p.a), dep(p.a), SITES[p.b][0], src(p.b), dep(p.b), Math.round(p.d * 10) / 10, p.why, p.n, p.md == null ? '' : Math.round(p.md * 100) / 100, p.n ? p.within : '', SITES[root(p.a)][0]]));
+  return rows;
+}
+function hxDupText(){
+  const st = hxDup.stats; if(!st) return '';
+  return `By position: ${st.dupPairs.toLocaleString()} pairs of wells within ${HX_DUP_M} m are the same well (same depth, or one depth missing, and the readings agree within ${HX_DUP_FT} ft or there are no months to compare), ${st.groups.toLocaleString()} groups, ${st.newWells.toLocaleString()} wells folded into another beyond the API links.` + (st.differPairs ? ` ${st.differPairs.toLocaleString()} pairs have the same depth but readings that disagree and stay separate; wells with different depths are always kept apart.` : '');
+}
+function hxDupShow(){ const n = document.getElementById('dup-note'); if(n) n.textContent = hxDupText(); const b = document.getElementById('dup-csv'); if(b){ b.style.display = hxDup.stats && hxDup.stats.dupPairs ? '' : 'none'; b.onclick = e => { e.preventDefault(); downloadCsv('duplicate_wells_merged.csv', hxDupRows()); }; } }
+window.__hx = Object.assign(window.__hx || {}, {get dup(){ return hxDup; }, dupRows: hxDupRows, dupSplit: () => { const D = hxDupBuild(), root = x => { let t = x, k = 0; while(clusterKeep.has(t) && k++ < 20) t = clusterKeep.get(t); return t; }; return D.pairs.filter(p => p.dup && root(p.a) !== root(p.b)).length; }, dupKeep: id => { const s = SITES.findIndex(r => r[0] === id); if(s < 0) return null; const t = clusterKeep.has(s) ? clusterKeep.get(s) : s; return {keep: SITES[t][0], dropped: clusterDropSet.has(s)}; }});
 /* ---- C. API-derived map colouring (water-level and water-quality indicators) ---- */
 const API_CAT_COLORS = {
   'increasing':'#c1652f','decreasing':'#2f7fc1','stable':'#9aa39a','not enough data':'#d3d7cf','insufficient':'#d3d7cf',
@@ -8380,7 +8573,13 @@ function hxFmt(v, dec, plus){ if(v == null || !isFinite(v)) return '–'; const 
 function hxSiteLabel(s){ const r = SITES[s]; return {id: String(r[0]), src: r[3] >= 0 ? SOURCES[r[3]] : ''}; }
 // the maps the composite fit uses for these wells (season halves where the fit uses them)
 function hxFitMaps(wells){ const o = state.otp; return (o.method === 'fe' || o.method === 'units') ? wells.flatMap(w => w.mapSeas || [w.mapDisp]) : wells.map(otMapOf); }
-function hxFirstLast(a){ let f = -1, l = -1; for(let i = 0; i < a.length; i++) if(a[i] != null){ if(f < 0) f = i; l = i; } return [f, l]; }
+// first and last index with a value. With the wells-per-year series, the first and last years with at least OT_THIN wells are used
+// when there are two or more, so a thin first or last year cannot set the headline change (2026-12 review, finding 4).
+function hxFirstLast(a, n){
+  let f = -1, l = -1; for(let i = 0; i < a.length; i++) if(a[i] != null){ if(f < 0) f = i; l = i; }
+  if(n){ let f2 = -1, l2 = -1; for(let i = 0; i < a.length; i++) if(a[i] != null && n[i] >= OT_THIN){ if(f2 < 0) f2 = i; l2 = i; } if(f2 >= 0 && l2 > f2) return [f2, l2]; }
+  return [f, l];
+}
 
 // ---- spread between wells: interquartile band ------------------------------------------------------------
 // The bootstrap band shows how sure the median line is; this band shows how much the wells disagree. For the feet methods,
@@ -8465,7 +8664,7 @@ async function hxInfOpen(){
   const d = hxInfInit(); d.open();
   const run = ++hxInf.run, o = state.otp, years = result.xvals, used = result.wells, all = hxFitMaps(used);
   const base = {med: result.medianSeries, mean: result.meanSeries};
-  const [F, Lx] = hxFirstLast(base.med);
+  const [F, Lx] = hxFirstLast(base.med, result.nSeries);
   hxInf.base = {n: used.length, y0: years[F], y1: years[Lx], dMed: base.med[Lx] - base.med[F], dMean: base.mean[Lx] - base.mean[F]};
   hxInf.rows = used.map(w => Object.assign(hxSiteLabel(w.site), {site: w.site, nYears: otMapOf(w).size, dMed: NaN, dMean: NaN, maxShift: NaN, breaks: false}));
   hxInf.done = 0; hxInf.total = used.length; hxInfRender();
@@ -8566,6 +8765,11 @@ function hxDatumInit(){
 }
 hxDatumInit();
 window.__hx = Object.assign(window.__hx || {}, {get datum(){ return hxDatum; }});
+// test hooks for the 2026-12 review fixes
+window.__hx = Object.assign(window.__hx, {seasonYear, lastCompleteYear: otLastCompleteYear, firstLast: hxFirstLast,
+  trendCheck: s => { const y = getYearSeries(s); if(!y || y.length < 3) return null; const x = y.map(p => p.year), v = y.map(p => p.avg), n = x.length;
+    const mx = x.reduce((a, b) => a + b, 0) / n, mv = v.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0; for(let i = 0; i < n; i++){ sxy += (x[i] - mx) * (v[i] - mv); sxx += (x[i] - mx) ** 2; }
+    return {site: siteTrend[s], theilSen: OT.theilSen(x, v).slope, ols: sxx > 0 ? sxy / sxx : NaN}; }});
 
 // ---- pumping effects that the qualifiers miss ---------------------------------------------------------------
 // Pumping qualifiers come almost entirely from USGS, so other agencies' readings taken while a well (or its neighbour) was
@@ -9180,7 +9384,7 @@ async function hxReportBuild(){
   const g = cc.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cc.width, cc.height); g.drawImage(src, 0, 0); const chartImg = cc.toDataURL('image/png');
   chart.options.animation = anim; chart.resize();
   const mapImg = hxRepMap(330, 215);
-  const o = state.otp, units = otUnits(), dec = units === 'SD' ? 2 : 1, med = res.medianSeries, mean = res.meanSeries, [F, Lx] = hxFirstLast(med);
+  const o = state.otp, units = otUnits(), dec = units === 'SD' ? 2 : 1, med = res.medianSeries, mean = res.meanSeries, [F, Lx] = hxFirstLast(med, res.nSeries), [F0, L0] = hxFirstLast(med);
   const yrs = res.xvals, ct = res.compTrend, ss = res.slopeStats, sel = state.areaSelection;
   const title = sel ? (sel.label || 'Selected area') : (state.clickSelectedSites.size ? state.clickSelectedSites.size + ' selected wells' : 'Statewide');
   const bySrc = new Map(); res.qualifying.forEach(s => { const k = SITES[s][3] >= 0 ? SOURCES[SITES[s][3]] : 'other'; bySrc.set(k, (bySrc.get(k) || 0) + 1); });
@@ -9194,8 +9398,8 @@ async function hxReportBuild(){
     ['Data filters', (document.getElementById('sum-filters') || {}).textContent || 'none']];
   const statRows = [['Wells in the composite', `${res.qualifying.length.toLocaleString()} of ${res.poolSize.toLocaleString()} selected` + (state.excludedSites.size ? ` (${state.excludedSites.size} left out by hand)` : '')],
     ['By source', [...bySrc.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')],
-    ['Years plotted', `${med.filter(v => v != null).length} (${yrs[F]}–${yrs[Lx]})`],
-    ['Change, first to last year', `median line ${hxFmt(med[Lx] - med[F], dec, true)} ${units}, mean line ${hxFmt(mean[Lx] - mean[F], dec, true)} ${units}` + (state.valueMode === 'depth' && units === 'ft' ? ' (+ = deeper water)' : '')],
+    ['Years plotted', `${med.filter(v => v != null).length} (${yrs[F0]}–${yrs[L0]})`],
+    ['Change, first to last year', `${yrs[F]} to ${yrs[Lx]}: median line ${hxFmt(med[Lx] - med[F], dec, true)} ${units}, mean line ${hxFmt(mean[Lx] - mean[F], dec, true)} ${units}` + (state.valueMode === 'depth' && units === 'ft' ? ' (+ = deeper water)' : '')],
     ['Composite trend', ct ? `${hxFmt(ct.slope, units === 'SD' ? 3 : 2, true)} ${units}/yr (Theil–Sen; Mann–Kendall p = ${ct.p.toFixed(3)}, ${ct.n} years)` : '–'],
     ['Per-well trends', ss ? `median ${hxFmt(ss.median, 2, true)} ft/yr (95% CI ${hxFmt(ss.ci[0], 2, true)} to ${hxFmt(ss.ci[1], 2, true)}); ${ss.falling} of ${ss.n} falling in water-level sense; ${ss.sig} with p < 0.05` : '–'],
     ['Uncertainty', res.band && res.band.B ? `95% bootstrap band of the median from ${res.band.B} resamples of ${res.band.groups} well groups` : 'band off']];
@@ -10126,7 +10330,7 @@ async function hxAreaSummary(res){
   res = res || computeComposite();
   if(!res || !res.qualifying || !res.qualifying.length) return null;
   const sel = state.areaSelection, R = BOOT.raw, units = otUnits(), q = res.qualifying, refs = new Set(), S = [], num = {};
-  const med = res.medianSeries, [F, Lx] = hxFirstLast(med), depth = state.valueMode !== 'elevation';
+  const med = res.medianSeries, [F, Lx] = hxFirstLast(med, res.nSeries), depth = state.valueMode !== 'elevation';
   const yrs = res.labels && res.labels.length === res.xvals.length ? res.labels.map(String) : res.xvals.map(String);
   const pl = (k, one, many) => k + ' ' + (k === 1 ? one : many);
   // 1. composite change
@@ -10437,7 +10641,7 @@ window.__hx = Object.assign(window.__hx || {}, {gwfs: GWFS, gwfsSelectRegion, gw
   window.addEventListener('resize', () => requestAnimationFrame(sync)); requestAnimationFrame(sync);
 })();
 hxAppReady = true; if(hxRenderPending){ hxRenderPending = false; renderChart(); }
-setTimeout(()=>{ apiLoadClusters().catch(e=>{ console.warn('clusters failed', e); apiState.clusters = 'error'; }); }, 400);
+setTimeout(()=>{ apiLoadClusters().catch(e=>{ console.warn('clusters failed', e); apiState.clusters = 'error'; try{ hxDupApply(); hxDupShow(); mergeApplied = null; if(!syncMerge()) recomputeActiveSet(); }catch(e2){ console.warn('duplicate wells', e2); } }); }, 400);
 BOOT.ui.done();
 })().catch(e=>{ console.error(e); if(window.__bootFail) window.__bootFail(e); });
 </script>

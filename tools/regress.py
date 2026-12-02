@@ -48,7 +48,7 @@ with sync_playwright() as p:
     # 6. composite unchanged
     pg.click('#view-seg button[data-view=composite]'); pg.wait_for_timeout(9000)
     st = pg.evaluate("() => ['stat-nqual', 'stat-npoints', 'stat-meanchg', 'stat-medchg'].map(id => document.getElementById(id).textContent)")
-    check('composite for Bernalillo still builds (753 wells, 74 years)', st[0].replace(',', '').startswith('753') and '74' in st[1], st)
+    check('composite for Bernalillo still builds (725 wells of 2,270, 73 years: water year 2027 is not finished at the 2026-10-21 newest reading, and wells within 10 m that are the same well are folded together)', 700 <= int(st[0].split('/')[0].replace(',', '')) <= 750 and st[1].replace(',', '') == '73', st)
     r5 = pg.evaluate("() => { __hx.otp.bin = 5; const r = __hx.computeComposite(); __hx.otp.bin = 1; return r && r.xvals ? {n: r.xvals.length, ok: r.xvals.every(x => (x - 1982) % 5 === 0)} : null; }")
     check('5-year time step puts the composite on 1980-84 ... bin middles', bool(r5) and r5['ok'] and r5['n'] > 5, r5)
     pg.click('#view-seg button[data-view=wells]'); pg.wait_for_timeout(1500)
@@ -237,6 +237,75 @@ with sync_playwright() as p:
     rep = pg5.evaluate("async () => { const r = await __hx.reportBuild(); return {pub: r.published, summ: !!r.summary, h: [...document.querySelectorAll('#hx-report h2')].map(e => e.textContent)}; }")
     check('area report has the area summary and the published-numbers table', rep['summ'] and rep['pub'] >= 3 and 'Area summary' in rep['h'] and 'Published numbers for this area' in rep['h'], rep)
     pg5.close()
+    # 19. compare periods on the Composite view: every row from the same wells; "Chart only these wells" builds the composite from them
+    pg6 = open_('#hydrographs?a=county%7CLea&v=c'); pg6.wait_for_function("() => __hx.chart && document.getElementById('stat-nqual').textContent !== '\u2013'", timeout=240000); pg6.wait_for_timeout(2500)
+    pg6.click('#btn-compare-c'); pg6.wait_for_function("() => !document.getElementById('cmp-modal').classList.contains('hidden')", timeout=60000)
+    pg6.evaluate("() => { for (const [id, v] of [['cmp-a0', 1980], ['cmp-a1', 1989], ['cmp-b0', 2015], ['cmp-b1', 2024]]) { const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event('input', {bubbles: true})); } }")
+    pg6.wait_for_timeout(1500); pg6.wait_for_function("() => /measured in both \\(/.test(document.getElementById('cmp-summary').textContent)", timeout=120000)
+    cs6 = pg6.inner_text('#cmp-summary'); import re as _re; m6 = _re.search(r'([\d,]+) measured in both \(', cs6); np6 = int(m6.group(1).replace(',', '')) if m6 else 0
+    check('compare periods (Composite view, Lea 1980-89 vs 2015-24): paired wells counted, the ones left out are named, no row uses different wells', np6 >= 10 and 'Left out:' in cs6 and 'different wells' not in cs6.lower(), cs6[:400])
+    n6 = pg6.evaluate("() => document.getElementById('cmp-body').children.length")
+    check('compare periods: the per-well table lists only the paired wells', n6 == np6, (n6, np6))
+    # compare periods, same months in both periods (2026-12 review, finding 5): on by default, counted, can be switched off; the trend rule scales with the period
+    check('compare periods: same months in both periods is on by default and the summary says so; the rising/falling rule is stated per period', pg6.evaluate("() => document.getElementById('cmp-same').checked") and 'calendar months it was read in both' in cs6 and 'ft/yr in A' in cs6, cs6[:500])
+    check('compare periods: the p-value is captioned as indicative (wells treated as independent)', 'treated as independent' in cs6)
+    with pg6.expect_download() as dl6: pg6.click('#cmp-csv')
+    check('compare CSV has the months_matched column', 'months_matched' in open(dl6.value.path()).readline(), dl6.value.suggested_filename)
+    pg6.evaluate("() => { const e = document.getElementById('cmp-same'); e.checked = false; e.dispatchEvent(new Event('change', {bubbles: true})); }")
+    pg6.wait_for_function("() => document.getElementById('cmp-summary').textContent.includes('All readings count')", timeout=120000)
+    cs6c = pg6.inner_text('#cmp-summary'); m6c = _re.search(r'([\d,]+) measured in both \(', cs6c)
+    check('compare periods: with same months off, the same wells are paired and the summary says all readings count', bool(m6c) and int(m6c.group(1).replace(',', '')) == np6, (m6c and m6c.group(1), np6))
+    pg6.evaluate("() => { const e = document.getElementById('cmp-same'); e.checked = true; e.dispatchEvent(new Event('change', {bubbles: true})); }")
+    pg6.wait_for_function("() => document.getElementById('cmp-summary').textContent.includes('calendar months it was read in both')", timeout=120000)
+    pg6.click('#cmp-pairs'); pg6.wait_for_timeout(4000)
+    pq = pg6.evaluate("() => ({act: [...__hx.state.activeSet].filter(s => !__hx.state.excludedSites.has(s)).length, q: window._lastComposite ? window._lastComposite.qualifying.length : -1})")
+    cs6b = pg6.inner_text('#cmp-summary')
+    check('Chart only these wells: the chart keeps only the paired wells, the composite is built from them and its change is shown', pq['act'] == np6 and 0 < pq['q'] <= np6 and 'Composite line of these' in cs6b, (pq, np6))
+    pg6.click('#cmp-pairs'); pg6.wait_for_timeout(3000)
+    act2 = pg6.evaluate("() => [...__hx.state.activeSet].filter(s => !__hx.state.excludedSites.has(s)).length")
+    check('Show all selected wells again restores the set-aside wells', act2 > np6, (act2, np6))
+    pg6.close()
+    # 20. 2026-12 review fixes: year labels, unfinished year, headline change from well-covered years, season halves, trend estimator
+    pg7 = open_('#hydrographs?a=county%7CBernalillo&v=c'); pg7.wait_for_function("() => __hx.chart && document.getElementById('stat-nqual').textContent !== '\\u2013'", timeout=240000); pg7.wait_for_timeout(2500)
+    sy = pg7.evaluate("""() => { const f = __hx.seasonYear, st = __hx.state, keep = st.waterYear; const o = {}; st.waterYear = true;
+      o.irrOct = f(2019, 10, 4, 10); o.irrSep = f(2019, 9, 4, 10); o.fullOct = f(2019, 10, 1, 12); o.winterNov = f(2019, 11, 11, 2); o.winterJan = f(2020, 1, 11, 2); o.octDecOct = f(2019, 10, 10, 12); o.sepNovOct = f(2019, 10, 9, 11);
+      st.waterYear = false; o.calOct = f(2019, 10, 1, 12); o.calWinterNov = f(2019, 11, 11, 2); st.waterYear = keep; return o; }""")
+    check('water years: an October reading stays with its Apr-Oct irrigation season and Sep-Nov, but moves to the next water year in the full year and Oct-Dec; Nov-Feb winter is labelled by the year it ends in',
+          sy == {'irrOct': 2019, 'irrSep': 2019, 'fullOct': 2020, 'winterNov': 2020, 'winterJan': 2020, 'octDecOct': 2020, 'sepNovOct': 2019, 'calOct': 2019, 'calWinterNov': 2020}, sy)
+    lc = pg7.evaluate("""() => { const st = __hx.state, b = __hx.boot, keepMd = b.maxDate, keepW = st.waterYear, keepS = [st.season.monthStart, st.season.monthEnd]; const o = {};
+      b.maxDate = '2026-10-21'; st.waterYear = true; st.season.monthStart = 1; st.season.monthEnd = 12; o.wy = __hx.lastCompleteYear(); st.waterYear = false; o.cal = __hx.lastCompleteYear(); st.waterYear = true;
+      st.season.monthStart = 11; st.season.monthEnd = 2; o.winter = __hx.lastCompleteYear(); st.season.monthStart = 4; st.season.monthEnd = 10; o.irr = __hx.lastCompleteYear(); st.season.monthStart = 1; st.season.monthEnd = 12;
+      b.maxDate = '2026-09-30'; o.sep30 = __hx.lastCompleteYear(); b.maxDate = '2026-09-29'; o.sep29 = __hx.lastCompleteYear();
+      b.maxDate = keepMd; st.waterYear = keepW; st.season.monthStart = keepS[0]; st.season.monthEnd = keepS[1]; return o; }""")
+    check('unfinished years: with the newest reading on 2026-10-21, water year 2026 is complete and 2027 is not; calendar 2026 is not; winter 2026 (Nov-Feb) is; Apr-Oct 2026 is not; 30 Sep counts as the end of the water year',
+          lc == {'wy': 2026, 'cal': 2025, 'winter': 2026, 'irr': 2025, 'sep30': 2026, 'sep29': 2025}, lc)
+    ub = pg7.evaluate("""() => { const r = __hx.computeComposite(), c = window._lastComposite, lo = __hx.lastCompleteYear(); const n = r.nSeries, m = r.medianSeries, fl = __hx.firstLast(m, n), fl0 = __hx.firstLast(m);
+      return {last: r.xvals[r.xvals.length - 1], lo, unf: r.unfinished && r.unfinished.years, nF: n[fl[0]], nL: n[fl[1]], f: fl[0], f0: fl0[0], title: document.getElementById('stat-medchg').title, h: r.seasonCheck && r.seasonCheck.warn, sc: !!r.seasonCheck, expl: document.getElementById('explain-text').textContent}; }""")
+    check('unfinished years: the Bernalillo composite stops at the last complete water year', ub['last'] <= ub['lo'] and (ub['unf'] is None or all(y > ub['lo'] for y in ub['unf'])), ub)
+    check('headline change: measured from the first and last plotted years with at least 10 wells (Bernalillo\'s first year has about 7), and the tile says so', ub['nF'] >= 10 and ub['nL'] >= 10 and ub['f'] > ub['f0'] and 'at least 10 wells' in ub['title'], ub)
+    check('season check: Bernalillo wells read in winter only change about as much as the all-year line (same wells, same years), so no caution', ub['sc'] and ub['h'] is False, ub)
+    th = pg7.evaluate("""() => { const rows = Array.from(__hx.state.qualifyingSites).slice(0, 400).map(k => __hx.trendCheck(k)).filter(Boolean); const d = rows.map(r => Math.abs(r.site - r.theilSen)), o = rows.map(r => Math.abs(r.ols - r.theilSen));
+      return {n: rows.length, maxTs: Math.max(...d), anyOlsDiff: o.some(v => v > 0.01)}; }""")
+    check('trend estimator: the per-well trend behind the map colours, popups and drawer is the Theil-Sen slope (and differs from least squares for some wells)', th['n'] > 100 and th['maxTs'] < 1e-4 and th['anyOlsDiff'], th)
+    pg7.close()
+    pg8 = open_('#hydrographs?a=county%7CCurry&v=c'); pg8.wait_for_function("() => __hx.chart && document.getElementById('stat-nqual').textContent !== '\\u2013'", timeout=240000); pg8.wait_for_timeout(3500)
+    hv = pg8.evaluate("""() => { const r = __hx.computeComposite(), h = r.seasonCheck, x = h && h.show; return {warn: h && h.warn, wells: h && h.wells, gap: x ? Math.abs(x.winter - x.all) : null, banner: document.getElementById('comp-banner').style.display, text: document.getElementById('comp-banner').textContent, expl: document.getElementById('explain-text').textContent.includes('so the season matters here')}; }""")
+    check('season check: Curry County wells read in winter only change by 5 ft or more differently from the all-year line over the same years, so a caution shows with the winter option, and the explanation says so', bool(hv['warn']) and hv['gap'] >= 5 and hv['banner'] == 'block' and 'in winter only' in hv['text'] and 'Use winter readings only' in hv['text'] and hv['expl'], hv)
+    pg8.evaluate("() => document.getElementById('cb-winter').click()"); pg8.wait_for_timeout(5000)
+    wn = pg8.evaluate("() => ({ms: __hx.state.season.monthStart, me: __hx.state.season.monthEnd})")
+    check('season check: the winter link sets the season to Nov-Feb', wn == {'ms': 11, 'me': 2}, wn)
+    pg8.close()
+    # 21. duplicate wells by position (2026-12): within 10 m, same depth and/or readings within 0.5 ft
+    pg9 = open_('#hydrographs?a=county%7CBernalillo&v=c'); pg9.wait_for_function("() => __hx.dup && __hx.dup.stats", timeout=300000); pg9.wait_for_timeout(2000)
+    ds = pg9.evaluate("() => ({s: __hx.dup.stats, split: __hx.dupSplit(), differ: __hx.dup.pairs.filter(p => p.dup && p.depthsDiffer).length, note: document.getElementById('dup-note').textContent, csv: document.getElementById('dup-csv').style.display})")
+    check('duplicates by position: about 570 pairs of wells within 10 m are the same well, in about 550 groups, and 180 or more wells are folded in beyond the API links', 450 <= ds['s']['dupPairs'] <= 750 and 400 <= ds['s']['groups'] <= 750 and ds['s']['newWells'] >= 180, ds['s'])
+    check('duplicates by position: every pair found resolves to one well, no merged pair has two known depths that differ, and the note and CSV link are shown', ds['split'] == 0 and ds['differ'] == 0 and 'within 10 m' in ds['note'] and ds['csv'] != 'none', ds)
+    kp = pg9.evaluate("""() => { const k = __hx.dupKeep, same = (a, b) => { const x = k(a), y = k(b); return !!x && !!y && x.keep === y.keep; };
+      return {oneDepthMissingReadingsAgree: same('9927', 'BC-0310') && k('9927').dropped !== k('BC-0310').dropped, nestedDifferentDepthsSameHeads: !same('SO-0158', 'SO-0159') && !same('USGS-350144106401101', 'USGS-350144106401103'), differentDepthsDifferentHeads: !same('USGS-350530106445204', 'USGS-350530106445202'), sameDepthReadingsDisagree: !same('USGS-330657107171701', 'USGS-330657107171702')}; }""")
+    check('duplicates by position: wells with different depths are never merged (even with matching water levels), the same depth with readings that disagree stays separate, and a pair with one depth missing and agreeing readings is merged', all(kp.values()), kp)
+    dr = pg9.evaluate("() => { const r = __hx.dupRows(); return {n: r.length, head: r[0].join(','), first: r[1] && r[1].length}; }")
+    check('duplicates by position: the CSV lists the merged pairs with the reason', dr['n'] > 450 and 'why_the_same_well' in dr['head'] and 'merged_into_well_id' in dr['head'], dr)
+    pg9.close()
     b.close()
 check('no page errors', not errors, errors)
 print(f'\n{len(ok)} passed, {len(fails)} failed'); sys.exit(1 if fails else 0)
