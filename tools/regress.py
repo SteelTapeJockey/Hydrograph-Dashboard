@@ -48,7 +48,9 @@ with sync_playwright() as p:
     # 6. composite unchanged
     pg.click('#view-seg button[data-view=composite]'); pg.wait_for_timeout(9000)
     st = pg.evaluate("() => ['stat-nqual', 'stat-npoints', 'stat-meanchg', 'stat-medchg'].map(id => document.getElementById(id).textContent)")
-    check('composite for Bernalillo still builds (725 wells of 2,270, 73 years: water year 2027 is not finished at the 2026-10-21 newest reading, and wells within 10 m that are the same well are folded together)', 700 <= int(st[0].split('/')[0].replace(',', '')) <= 750 and st[1].replace(',', '') == '73', st)
+    # with every reading: 725 wells of 2,270 and 73 years (wells within 10 m that are the same well are folded together); the shared
+    # rule (disturbed readings left out, nm-water-methods.js) leaves the numbers checked here
+    check('composite for Bernalillo still builds (about 680 wells of 2,157, 72 years with disturbed readings left out; water year 2027 is not finished at the 2026-10-21 newest reading, and wells within 10 m that are the same well are folded together)', 655 <= int(st[0].split('/')[0].replace(',', '')) <= 705 and st[1].replace(',', '') == '72', st)
     r5 = pg.evaluate("() => { __hx.otp.bin = 5; const r = __hx.computeComposite(); __hx.otp.bin = 1; return r && r.xvals ? {n: r.xvals.length, ok: r.xvals.every(x => (x - 1982) % 5 === 0)} : null; }")
     check('5-year time step puts the composite on 1980-84 ... bin middles', bool(r5) and r5['ok'] and r5['n'] > 5, r5)
     pg.click('#view-seg button[data-view=wells]'); pg.wait_for_timeout(1500)

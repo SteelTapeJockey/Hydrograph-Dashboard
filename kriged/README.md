@@ -2,7 +2,7 @@
 
 Precomputed, so the composite hydrograph tool only downloads a few kilobytes when a watershed is selected.
 Place this `kriged/` folder next to the tool's HTML page. If it is missing there, the tool reads the
-GitHub Pages copy at `https://steeltapejockey.github.io/Composite-Hydrograph-Dashboard/kriged/`.
+GitHub Pages copy at `https://steeltapejockey.github.io/Hydrograph-Dashboard/kriged/`.
 
 ## Files
 - `index.json`: every HUC-8 and HUC-10 touching New Mexico (89 + 625), with each unit's status per season (`ok`, `unstable`, or `null` = no estimate) and model diagnostics per HUC-8.

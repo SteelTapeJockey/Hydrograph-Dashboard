@@ -5,12 +5,11 @@
      85 HUC-8s and 572 HUC-10s. Taken from the Drought vs Groundwater dashboard's stored figures (site/assets/usdm-data.js
      and usdm-huc10.js); refresh those with that site's tools/refresh_usdm.py and refresh_usdm_huc10.py first.
   2. Metered groundwater pumping by OSE point of diversion and OSE accounting year, from the OSE meter harvest
-     (OSE_Meter_Harvester/OSE_statewide: annual_diversion_by_pod.csv, pods.csv, anomalies.csv). Diversion meters only, as
-     harvested. Screened: a POD-year is left out when it is negative, flagged by the harvest as a spike, rollover spike,
-     implausible rate, negative year, negative correction or YTD mismatch, over 25,000 acre-feet, over 3 times the POD's
-     permitted diversion (when one is given and the amount is over 50 acre-feet), over 3 times the POD's own median year and
-     over 2,000 acre-feet, or over 10 times its median year and over 50 acre-feet. (Large municipal wells pump 5,000-10,000
-     acre-feet a year, so there is no lower absolute cap.) Owner names are not carried over.
+     (OSE_Meter_Harvester/OSE_statewide: annual_diversion_by_pod.csv, readings.csv, meters.csv, anomalies.csv, pods.csv).
+     Each year is the cleaned total shared by every NM water app (nm_water_methods.meter_totals): the year's diversion-meter
+     readings summed, less the readings the harvester flags as bad for totals (spike, rollover spike, implausible rate,
+     negative correction, other negative). The year is kept; only a total still negative after cleaning, a POD without a
+     location and years before 1975 are left out. Owner names are not carried over.
   3. Public water systems and their sources (NMED Drinking Water Bureau, via the NM small water systems tool's
      data/water-systems.js): name, county, population, size, type, primary source, and each source's location, depth,
      water type and NMED's recorded static water level with its date (one reading per source). Owner and operator details
@@ -51,42 +50,37 @@ def drought(site):
     print(f"  drought: {a['first']} to {a['last']}, {a['n']} weeks, {len(c)} areas")
     return {'first': a['first'], 'last': a['last'], 'n': a['n'], 'share': a.get('share', {}), 'c': c}
 
-FLAGS = {'SPIKE', 'ROLLOVER_SPIKE', 'IMPLAUSIBLE_RATE', 'NEG_YEAR', 'NEG_CORRECTION', 'NEG_OTHER', 'YTD_MISMATCH', 'YEAR_SPIKE'}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nm_water_methods as NMW   # the rules shared by every NM water app
+
+
 def pumping(h):
     pods = {r['pod_file']: r for r in csv.DictReader(open(os.path.join(h, 'pods.csv'), encoding='utf-8'))}
-    flag = set()
-    for r in csv.DictReader(open(os.path.join(h, 'anomalies.csv'), encoding='utf-8')):
-        if r['type'] in FLAGS: flag.add((r['pod_file'], r['ose_year']))
-    by = collections.defaultdict(list)
-    for r in csv.DictReader(open(os.path.join(h, 'annual_diversion_by_pod.csv'), encoding='utf-8')):
-        if r['diversion_af'] == '': continue
-        by[r['pod_file']].append((int(r['year']), float(r['diversion_af']), r))
+    ann = {}   # the annual file's own location and use, for PODs missing from pods.csv
+    for r in csv.DictReader(open(os.path.join(h, 'annual_diversion_by_pod.csv'), encoding='utf-8')): ann.setdefault(r['pod_file'], r)
+    tot = NMW.meter_totals(h)   # {pod: {year: [reported, cleaned]}}: cleaned = readings less those flagged bad for totals
     uses, out, drop, kept, y0, y1 = [], [], collections.Counter(), 0, 9999, 0
-    for pod, ys in sorted(by.items()):
-        info = pods.get(pod) or ys[0][2]
+    for pod, ys in sorted(tot.items()):
+        info = pods.get(pod) or ann.get(pod)
+        if not info: drop['no POD record'] += len(ys); continue
         try: e, n = float(info['easting']), float(info['northing'])
         except (TypeError, ValueError): drop['no location'] += len(ys); continue
         lon, lat = utm_to_lonlat(e, n, int(float(info.get('utm_zone') or 13)))
-        pos = [v for _, v, _ in ys if v > 0]; med = statistics.median(pos) if pos else 0
-        try: td = float(info.get('total_div') or 0)
-        except ValueError: td = 0
         good = {}
-        for y, v, _ in ys:
-            why = ('negative' if v < 0 else 'flagged by the harvest' if (pod, str(y)) in flag else 'over 25,000 AF' if v > 25000
-                   else 'over 3x the permit' if td > 0 and v > 3 * td and v > 50
-                   else 'over 3x its median and 2,000 AF' if med > 0 and v > 3 * med and v > 2000
-                   else 'over 10x its median' if med > 0 and v > 10 * med and v > 50 else None)
-            if why: drop[why] += 1; continue
+        for y, (rep, cln) in ys.items():
+            if cln is None: drop['no total'] += 1; continue
+            if cln < 0: drop['negative after cleaning'] += 1; continue
             if y < 1975: drop['before 1975'] += 1; continue
-            good[y] = round(v, 1); kept += 1
+            good[y] = round(cln, 1); kept += 1
         if not good: continue
-        u = (info.get('use_') or ys[0][2].get('use_') or '').strip() or '?'
+        u = (info.get('use_') or '').strip() or '?'
         if u not in uses: uses.append(u)
         a0, a1 = min(good), max(good); y0, y1 = min(y0, a0), max(y1, a1)
         dep = info.get('depth_well'); dep = round(float(dep)) if dep not in (None, '') else None
         out.append([round(lon, 5), round(lat, 5), uses.index(u), dep, a0, [good.get(y) for y in range(a0, a1 + 1)]])
-    print(f'  pumping: {len(out)} metered PODs, {kept} POD-years kept, {sum(drop.values())} left out {dict(drop)}')
+    print(f'  pumping: {len(out)} metered PODs, {kept} POD-years kept (cleaned totals), {sum(drop.values())} left out {dict(drop)}')
     return {'cols': ['lon', 'lat', 'use', 'depth_ft', 'first_year', 'af_by_year'], 'uses': uses, 'first': y0, 'last': y1,
+            'method': 'cleaned totals: meter readings summed less those flagged bad for totals (nm_water_methods ' + NMW.VERSION + ')',
             'left_out': dict(drop), 'pods': out}
 
 def systems(path):

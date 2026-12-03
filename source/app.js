@@ -147,7 +147,7 @@ function readingFlags(p){
   const q = String(p.qualifier || ''), a = String(p.approval_status_normalized || '').toLowerCase(), sp = String(p.source_parameter_name || '');
   let fl = 0;
   if(/^\s*static\s*$/i.test(q)) fl |= 1;
-  if(/pump|affect|foreign|recent|obstruct|nearby|inject|flowing|dry|invalid|equip|other/i.test(q)) fl |= 2;
+  if(NMW.isDisturbed(q)) fl |= 2;   // the shared qualifier rule (nm-water-methods.js): "not affected" does not count
   if(a === 'approved') fl |= 4; else if(a === 'provisional') fl |= 8;
   if(/manual/i.test(sp)) fl |= 16; else if(/^\s*groundwater levels\s*$/i.test(sp)) fl |= 32;
   return fl;
@@ -337,6 +337,9 @@ function rawFromCache(c, siteOfKey, nSites){
     st.fl.set(c.fl.subarray(from, from + len), to); st.q.set(c.q.subarray(from, from + len), to); st.a.set(c.a.subarray(from, from + len), to);
   });
   for(let i = 0; i < n; i++) if(st.day[i] > st.maxDay) st.maxDay = st.day[i];
+  // the disturbed flag follows the shared qualifier rule also for readings saved (snapshot, browser copy) under an older rule
+  const dist = st.qT.map(t => NMW.isDisturbed(t) ? 2 : 0);
+  for(let i = 0; i < n; i++) st.fl[i] = (st.fl[i] & ~2) | dist[st.q[i]];
   return st;
 }
 // keep the saved readings before cutDay and add the newly downloaded ones (which start at cutDay)
@@ -504,8 +507,9 @@ async function dataBootstrap(){
     if(r[9]) fm = nameIdx(formations, r[9]);
     return [r[1], r[3], r[4], sources.indexOf(r[0]), r[6], 0, null, null, null, null, null, r[7], aq, fm, r[5], ext, sa];
   });
-  // month / year rows, sorted by well (all readings; the app re-collapses with quality filters later)
-  const first = collapseAgg(agg, finalOf, ()=>true);
+  // month / year rows, sorted by well, under the default reading rule (disturbed readings left out, nm-water-methods.js), so the
+  // first view already matches the default settings; the app re-collapses when the reading-quality settings change
+  const first = collapseAgg(agg, finalOf, fl => !(fl & 2));
   const siteMonth = first.siteMonth, siteYear = first.siteYear;
   finalizeSiteRecs(sites, siteYear);
   const flagCounts = {total:0, static:0, disturbed:0, approved:0, provisional:0, manual:0, logger:0};
@@ -623,7 +627,7 @@ for(let s=0; s<NSITES; s++){
 function hasElevation(s){ return !isNaN(siteElevation[s]); }
 const escHtml = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // ---- precomputed kriged averages (kriged/ next to the page, or the published GitHub Pages copy) ----
-const KRIG_FALLBACK = 'https://steeltapejockey.github.io/WeaverAPI-Hydrograph-Explorer/kriged/';
+const KRIG_FALLBACK = 'https://steeltapejockey.github.io/Hydrograph-Dashboard/kriged/';
 let krigBaseP = null; const krigFiles = new Map();
 function krigBase(){
   if(!krigBaseP) krigBaseP = (async()=>{
@@ -909,25 +913,23 @@ function monthFlagsFor(s){
   }
   return set;
 }
-// Full-year series with any flagged months left out of that year's reading-weighted average.
+// Full-year series with any flagged months left out: the median of each year's monthly means.
 function cleanedFullYearSeries(s){
   if(state.waterYear) return yearSeriesForMonthRangeRaw(s, 1, 12);
-  const flags = monthFlagsFor(s);
-  const raw = siteYearMap.get(s) || [];
-  if(!flags.size) return raw;
+  // calendar years: the median of each year's monthly means (the shared yearly value), without flagged months
   let out = monthFlagCache.clean.get(s);
   if(out) return out;
-  const byYear = new Map();
-  for(const p of siteMonthMap.get(s)){
-    if(flags.has(monthKey(p))) continue;
-    if(!byYear.has(p.year)) byYear.set(p.year, {sum:0, n:0});
-    const acc = byYear.get(p.year); acc.sum += p.avg*p.n; acc.n += p.n;
+  const flags = monthFlagsFor(s), raw = siteYearMap.get(s) || [], byYear = new Map();
+  for(const p of (siteMonthMap.get(s) || [])){
+    if(flags.size && flags.has(monthKey(p))) continue;
+    if(!byYear.has(p.year)) byYear.set(p.year, {m:[], n:0});
+    const acc = byYear.get(p.year); acc.m.push(p.avg); acc.n += p.n;
   }
   const rawByYear = new Map(raw.map(p=>[p.year,p]));
   out = [];
   byYear.forEach((acc,year)=>{
     const r = rawByYear.get(year) || {};
-    out.push({year, avg:acc.sum/acc.n, n:acc.n, min:r.min, max:r.max});
+    out.push({year, avg:OT.median(acc.m), n:acc.n, min:r.min, max:r.max});
   });
   out.sort((a,b)=>a.year-b.year);
   monthFlagCache.clean.set(s, out);
@@ -1086,7 +1088,7 @@ async function litLoad(){
   if(!litIsOn()){ if(st) st.textContent = 'Off: only API readings (and any file you add below) are used.'; return; }
   try{
     let r = null;
-    for(const u of ['literature-readings.csv', 'https://steeltapejockey.github.io/WeaverAPI-Hydrograph-Explorer/literature-readings.csv']){
+    for(const u of ['literature-readings.csv', 'https://steeltapejockey.github.io/Hydrograph-Dashboard/literature-readings.csv']){
       try{ const x = await fetch(u, {cache:'no-cache'}); if(x.ok){ r = x; break; } }catch(e){}
     }
     if(!r){ if(st) st.textContent = location.protocol === 'file:' ? 'This page was opened from your computer, and the browser does not let it read literature-readings.csv beside it; the GitHub site copy was not found either. Upload the file to GitHub and open the page from the GitHub site.' : 'No literature-readings.csv found next to this page, so only API readings are used.'; return; }
@@ -1179,17 +1181,14 @@ function yearSeriesForMonthRangeCompute(s, ms, me){
     if(bad.size && bad.has(monthKey(p))) continue;
     // water year (Oct-Dec -> next year), and a range that wraps the new year (e.g. Nov-Feb): months before the wrap count toward the following year
     const yr = seasonYear(p.year, p.month, ms, me);
-    if(!byYear.has(yr)) byYear.set(yr, {sum:0, n:0});
+    if(!byYear.has(yr)) byYear.set(yr, {m:[], n:0});
     const acc = byYear.get(yr);
-    // Weight each month by its own reading count, not equally — otherwise a month with 1 reading
-    // and a month with 20 readings would count the same, which silently shifts the year's value
-    // away from what "All year" mode reports (that fast path averages every individual reading
-    // equally). Weighting by n here keeps every season filter on the same footing.
-    acc.sum += p.avg * p.n;
-    acc.n += p.n;
+    // the shared yearly value (nm-water-methods.js): the median of the year's monthly means, so a month with 20 readings counts
+    // once, like a month with one (decided 2026-12-01 for every app)
+    acc.m.push(p.avg); acc.n += p.n;
   }
   const out = [];
-  byYear.forEach((acc,year)=> out.push({year, avg: acc.sum/acc.n, n: acc.n}));
+  byYear.forEach((acc,year)=> out.push({year, avg: OT.median(acc.m), n: acc.n}));
   out.sort((a,b)=>a.year-b.year);
   return out;
 }
@@ -1197,7 +1196,7 @@ function yearSeriesForMonthRangeCompute(s, ms, me){
 // Per-site trend (Theil-Sen slope of yearly avg vs year) + per-site own mean (for
 // normalization) + years-of-record count. Re-run whenever the season filter changes, since all
 // three depend on which readings currently count as "this site's data".
-const siteTrend = new Float32Array(NSITES);   // ft/year change in depth-to-water (positive = water table declining)
+const siteTrend = new Float32Array(NSITES);   // ft/year change in depth-to-water (positive = water table declining); shown negated, + = rising
 const siteOwnMean = new Float32Array(NSITES);
 const siteNYears = new Int16Array(NSITES);
 const apiTables = {};   // well statistics / water quality from the API: name -> Map(siteIdx -> properties)
@@ -1246,7 +1245,7 @@ function defaultFilters(){
 const state = {
   // reading-quality rules: set here so a chart drawn while the page is still loading (a link straight to the Hydrographs
   // screen) finds them; the Reading quality controls further down use the same object
-  readQ: {static:false, noDisturbed:false, approved:false, method:'all'},
+  readQ: {static:false, noDisturbed:true, approved:false, method:'all'},   // disturbed readings left out by default in every app
   theme:'light',
   filters:{
     sources: new Set(SOURCES.map((_,i)=>i)),
@@ -1598,7 +1597,7 @@ function popupHtml(s){
   let trendTxt = 'not enough data for a trend';
   if(!isNaN(t)){
     const dir = t>0.05 ? 'declining' : (t< -0.05 ? 'recovering' : 'roughly stable');
-    trendTxt = `${dir} — ${(t>=0?'+':'')}${t.toFixed(2)} ft/yr in depth-to-water`;
+    trendTxt = `${dir} — ${(-t>=0?'+':'')}${(-t).toFixed(2)} ft/yr (+ = rising)`;
   }
   if(!seasonIsFullYear()) trendTxt += ' (season-filtered)';
   const inClicked = state.clickSelectedSites.has(s);
@@ -1886,7 +1885,7 @@ document.getElementById('reset-filters').addEventListener('click', ()=>{
 function passesFilters(s){
   const rec = SITES[s];
   const f = state.filters;
-  if(!rec[5] && state.readQ && !readQDefault()) return false;               // no readings left under the reading-quality filters you set
+  if(!rec[5] && state.readQ && readQFiltering()) return false;              // no readings left under the reading-quality filters (default: disturbed left out)
   if(!state._noWin && (state.yearWindow.min != null || state.yearWindow.max != null) && siteNYears[s] === 0) return false;   // _noWin: Compare periods ignores the Period
   if(f.api && !passesApiFilters(s, f.api)) return false;
   if(rec[3]>=0 && !f.sources.has(rec[3])) return false;
@@ -2769,10 +2768,9 @@ const OT = (()=>{
   function theilSen(x, y){ const n = x.length, sl = []; for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) if(x[j]!==x[i]) sl.push((y[j]-y[i])/(x[j]-x[i]));
     if(!sl.length) return {slope:NaN, intercept:NaN}; const b = median(sl); return {slope:b, intercept:median(y.map((v,i)=>v-b*x[i]))}; }
   // Mann-Kendall with tie correction; y in time order
-  function mannKendall(y){ const n = y.length; let S = 0; for(let i=0;i<n-1;i++) for(let j=i+1;j<n;j++) S += Math.sign(y[j]-y[i]);
-    const cnt = new Map(); y.forEach(v=>cnt.set(v,(cnt.get(v)||0)+1)); let tie = 0; cnt.forEach(t=>{ if(t>1) tie += t*(t-1)*(2*t+5); });
-    const v = (n*(n-1)*(2*n+5)-tie)/18; const z = v>0 ? (S>0 ? (S-1)/Math.sqrt(v) : S<0 ? (S+1)/Math.sqrt(v) : 0) : 0;
-    return {S, z, p:2*(1-normCdf(Math.abs(z)))}; }
+  // Mann-Kendall: the shared test (nm-water-methods.js), tie-corrected, with the AR(1) correction for neighbouring years being
+  // alike when the years x are given (every caller here passes them); significance p < 0.05 (NMW.ALPHA)
+  function mannKendall(y, x){ const r = NMW.mannKendall(y, x); return {S: r.S, z: r.z, p: r.p, f: r.f}; }
   // drop a year when the jump to BOTH neighbours exceeds thr (ft/yr); end years need only their one neighbour
   function spikeFilter(years, vals, thr){ if(!thr || years.length<3) return {years, vals, dropped:0};
     const rate = (i,j)=>Math.abs(vals[j]-vals[i])/Math.abs(years[j]-years[i]), keep = []; let d = 0;
@@ -2833,11 +2831,11 @@ function candidatePoolForSchedule(){
 // ---- 1. one value per well per year ------------------------------------------------------------
 // Median of the well's monthly values in that year (Over the Top uses annual medians), with the
 // season filter, water years and flagged (despiked) months applied exactly as elsewhere in the tool.
-// "Reading-weighted mean" falls back to the tool's own yearly mean.
+// "Reading-weighted mean" is offered as an option.
 var otDataVer;   // bumped whenever the monthly data are rebuilt (buildSiteMaps)
 let otAnnualCache = {key:null, m:new Map()};
 const OT_WARM = m => m >= 4 && m <= 9;   // warm (irrigation) season Apr-Sep; cool season Oct-Mar
-function otAnnualRaw(s, ms, me, half){
+function otAnnualRaw(s, ms, me, half, weighted){
   const months = siteMonthMap.get(s);
   if(!months || !months.length) return [];
   const inRange = ms <= me ? (m => m>=ms && m<=me) : (m => m>=ms || m<=me);
@@ -2848,17 +2846,18 @@ function otAnnualRaw(s, ms, me, half){
     if(bad.size && bad.has(monthKey(p))) continue;
     // water year (Oct-Dec -> next year), and a range that wraps the new year (e.g. Nov-Feb): months before the wrap count toward the following year
     const yr = seasonYear(p.year, p.month, ms, me);
-    let a = by.get(yr); if(!a){ a = {v:[], n:0}; by.set(yr, a); }
-    a.v.push(p.avg); a.n += p.n;
+    let a = by.get(yr); if(!a){ a = {v:[], n:0, s:0}; by.set(yr, a); }
+    a.v.push(p.avg); a.n += p.n; a.s += p.avg * p.n;
   }
   const out = [];
-  by.forEach((a, year)=> out.push({year, avg:OT.median(a.v), n:a.n, nm:a.v.length}));
+  by.forEach((a, year)=> out.push({year, avg:weighted ? a.s / a.n : OT.median(a.v), n:a.n, nm:a.v.length}));
   out.sort((a,b)=>a.year-b.year);
   return out;
 }
 function otAnnual(s, ms, me, half){
   if(ms == null){ ms = state.season.monthStart; me = state.season.monthEnd; }
-  if(state.otp.annual === 'mean' && !half) return yearSeriesForMonthRange(s, ms, me);
+  // "Reading-weighted mean" (an option; the shared default is the median of monthly means)
+  if(state.otp.annual === 'mean' && !half) return applyYearWindow(despikeSeries(otAnnualRaw(s, ms, me, null, true), state.despike.threshold));
   const key = [otDataVer, state.waterYear, ms, me, state.despike.enabled, state.despike.threshold].join('|');
   if(otAnnualCache.key !== key) otAnnualCache = {key, m:new Map()};
   const ck = half ? s + half : s;
@@ -2891,7 +2890,7 @@ function otWellCompute(s, ms, me){
   Y = sf.years; W = sf.vals;
   const res = {site:s, dropped:sf.dropped, nYears:Y.length, span: Y.length ? Y[Y.length-1]-Y[0] : 0, ok:false};
   if(Y.length < Math.max(2, o.minYears) || res.span < o.minSpan) return res;
-  const ts = OT.theilSen(Y, W), mk = OT.mannKendall(W);
+  const ts = OT.theilSen(Y, W), mk = OT.mannKendall(W, Y);
   res.ok = true; res.years = Y; res.slope = ts.slope; res.p = mk.p;
   // trend and record rules use the yearly values; the series that go into the composite are the time bins (median of the
   // yearly values inside each bin, placed at the bin's middle year) so wells measured on a rotating cycle still share bins
@@ -3670,7 +3669,7 @@ function computeCompositeFresh(pool){
   { const pl = []; years.forEach((y, i) => { if(comp.med[i] != null) pl.push(i); });
     if(pl.length >= 8){ const last = pl[pl.length-1], typ = OT.median(pl.slice(-6, -1).map(i => comp.n[i])); if(typ >= 20 && comp.n[last] < 0.5 * typ) lag = {year: years[last], n: comp.n[last], typical: Math.round(typ)}; } }
   const ok = years.map((y,i)=>[y, comp.med[i]]).filter(p=>p[1] != null);
-  const compTrend = ok.length > 3 ? Object.assign(OT.theilSen(ok.map(p=>p[0]), ok.map(p=>p[1])), {p:OT.mannKendall(ok.map(p=>p[1])).p, n:ok.length}) : null;
+  const compTrend = ok.length > 3 ? Object.assign(OT.theilSen(ok.map(p=>p[0]), ok.map(p=>p[1])), {p:OT.mannKendall(ok.map(p=>p[1]), ok.map(p=>p[0])).p, n:ok.length}) : null;
   const sl = used.map(w=>w.slope).filter(isFinite);
   const slopeStats = sl.length ? {median:OT.median(sl), ci:OT.bootMedianCI(sl, Math.max(50, Math.min(400, Math.floor(2e6/sl.length))), 5), falling:sl.filter(x=>x<0).length, n:sl.length, sig:used.filter(w=>w.p < .05).length} : null;
   return Object.assign(base, {
@@ -3822,7 +3821,7 @@ const WV_STEP = {
   month: {label:'monthly values', noun:'monthly values', short:'mo', axis:'Year (monthly values)'},
   year:  {label:'yearly values',  noun:'yearly values',  short:'yr', axis:'Year (yearly values)'}
 };
-// Annual: the tool's yearly value (mean of the year's readings, reading-weighted) after season, water year and bad-reading removal
+// Annual: the tool's yearly value (median of the year's monthly means, the shared rule) after season, water year and bad-reading removal
 function wvYearSeries(s){
   const clean = wv.fullRecord ? despikeSeries(baseSeriesForSeason(s), state.despike.threshold) : getYearSeries(s), pts = [];
   if(wv.hideFlagged || !state.despike.enabled){
@@ -3837,13 +3836,13 @@ function wvYearSeries(s){
   for(const p of months){
     if(inR && !inR(p.month)) continue;
     const yr = seasonYear(p.year, p.month, ms, me);
-    const a = by.get(yr) || {sum: 0, n: 0, flag: false}; a.sum += p.avg * p.n; a.n += p.n; if(bad.size && bad.has(monthKey(p))) a.flag = true; by.set(yr, a);
+    const a = by.get(yr) || {m: [], n: 0, flag: false}; a.m.push(p.avg); a.n += p.n; if(bad.size && bad.has(monthKey(p))) a.flag = true; by.set(yr, a);
   }
   const cleanBy = new Map(clean.map(p => [p.year, p.avg]));
   [...by.keys()].sort((a, b) => a - b).forEach(year => {
     if(!wv.fullRecord && !yearInWindow(year)) return;
     // flagged when the removal drops the year or one of its months; otherwise the tool's own yearly value is used
-    const a = by.get(year), c = cleanBy.get(year), flag = c == null || a.flag, avg = flag ? a.sum / a.n : c;
+    const a = by.get(year), c = cleanBy.get(year), flag = c == null || a.flag, avg = flag ? OT.median(a.m) : c;
     const v = toDisplay(s, avg); if(v == null || !isFinite(v)) return;
     pts.push({x: year, y: v, year, n: a.n, dtw: avg, flag});
   });
@@ -4197,7 +4196,7 @@ function renderWellsView(set){
   set1('stat-meanchg', `${y0}–${y1}`, 'First and last year with a reading among all the selected wells (drawn or not)');
   const trMed = tr.length ? quantile(tr, 0.5) : NaN;
   set1('stat-medchg', tr.length ? (trMed >= 0 ? '+' : '') + trMed.toFixed(2) + ' ft' : '–',
-    tr.length ? `Median of ${tr.length} wells' own trends (least squares of yearly values, 3+ years); + = water level rising. ${tr.filter(v => v < 0).length} of ${tr.length} falling.` : 'No well has 3 or more years of data');
+    tr.length ? `Median of ${tr.length} wells' own trends (Theil–Sen slope of yearly values, 3+ years); + = water level rising. ${tr.filter(v => v < 0).length} of ${tr.length} falling.` : 'No well has 3 or more years of data');
   const note = document.getElementById('spaghetti-note');
   if(note){
     note.textContent = wv.hidden > 0 ? `The Wells view shows the ${shown.length} wells with the most monthly values; ${wv.hidden} more are hidden by the "Max. wells to draw" limit: raise it or narrow the area.` : '';
@@ -4722,12 +4721,14 @@ function hxTrendRows(){
   const src = (wv.all && wv.all.length) ? wv.all : (wv.rows || []), out = [];
   src.forEach(w => {
     const by = new Map();
-    w.pts.forEach(p => { if(p.flag || p.dtw == null) return; const n = p.n || 1, a = by.get(p.year) || [0, 0]; a[0] += p.dtw * n; a[1] += n; by.set(p.year, a); });
+    // the shared yearly value: the median of the year's monthly means (points without a month are already yearly)
+    w.pts.forEach(p => { if(p.flag || p.dtw == null) return; const mk = p.month != null ? p.month : 0; let Y = by.get(p.year); if(!Y){ Y = new Map(); by.set(p.year, Y); } const a = Y.get(mk) || [0, 0]; a[0] += p.dtw; a[1]++; Y.set(mk, a); });
+    by.forEach((Y, yr) => by.set(yr, [OT.median([...Y.values()].map(a => a[0] / a[1])), 1]));
     const yrs = [...by.keys()].sort((a, b) => a - b), r = SITES[w.site];
     const rec = {site: w.site, id: r[0], nm: nmbgmrIdOf(w.site) || '', src: r[3] >= 0 ? SOURCES[r[3]] : '', y0: w.first.year, y1: w.last.year, nYears: yrs.length, nPts: w.pts.length, slope: NaN, p: NaN, change: NaN, last: w.last.dtw};
     if(yrs.length >= Math.max(3, hxTr.minYears)){
       const y = yrs.map(yr => by.get(yr)[0] / by.get(yr)[1]), ts = OT.theilSen(yrs, y);
-      rec.slope = -ts.slope; rec.p = OT.mannKendall(y).p; rec.change = rec.slope * (yrs[yrs.length - 1] - yrs[0]);
+      rec.slope = -ts.slope; rec.p = OT.mannKendall(y, yrs).p; rec.change = rec.slope * (yrs[yrs.length - 1] - yrs[0]);
     }
     out.push(rec);
   });
@@ -5762,7 +5763,7 @@ function updateAccSummaries(){
 /* -------------------------------------------------------------------- */
 /* 12. Single-well hydrograph + export (CSV / GeoJSON / PNG)             */
 /* -------------------------------------------------------------------- */
-const singleWell = { site:null, chart:null, flag:true, mode:'depth', method:'weighted' };
+const singleWell = { site:null, chart:null, flag:true, mode:'depth', method:'median' };   // the shared yearly value
 // Raw monthly readings of one well, optionally with likely-bad months flagged, plus yearly means
 // (reading-weighted, flagged months left out). Pure function of the data -> easy to test.
 function singleWellData(s, flag, method){
@@ -6094,7 +6095,7 @@ function openSingleWell(s){
   singleWell.flag = state.despike.enabled;
   singleWell.mode = state.valueMode === 'elevation' ? 'elevation' : 'depth';
   document.getElementById('sw-flag').checked = singleWell.flag;
-  singleWell.method = 'weighted'; document.getElementById('sw-method').value = 'weighted';
+  singleWell.method = 'median'; document.getElementById('sw-method').value = 'median';
   document.getElementById('sw-mode-depth').classList.toggle('active', singleWell.mode==='depth');
   document.getElementById('sw-mode-elev').classList.toggle('active', singleWell.mode==='elevation');
   document.getElementById('single-well-modal').classList.remove('hidden');
@@ -6339,20 +6340,20 @@ const API_LAYERS = [
     classes:[[1,'#c1652f','≤ 1 reading / yr'],[4,'#c9a227','1–4 / yr'],[12,'#5a9c8c','4–12 / yr'],[Infinity,'#0f6e63','> 12 / yr']]},
   {id:'wl_amp',     group:'Water levels', label:'Seasonal amplitude (mean, ft)', coll:'nm_seasonal_amplitude', props:'mean_amplitude_ft', num:p=>p.mean_amplitude_ft,
     classes:[[1,'#2f7fc1','< 1 ft'],[5,'#5a9c8c','1–5 ft'],[15,'#c9a227','5–15 ft'],[Infinity,'#c1652f','> 15 ft']]},
-  {id:'wq_mcl',     group:'Water quality', label:'Drinking-water MCL exceedances', coll:'nm_mcl_exceedance', props:'any_exceedance,exceedance_count',
+  {id:'wq_mcl',     group:'Water quality', label:'Drinking-water standard exceedances (MCL or secondary)', coll:'nm_mcl_exceedance', props:'any_exceedance,exceedance_count',
     val:p=> p.any_exceedance==null ? null : (!p.any_exceedance ? 'no exceedance' : (p.exceedance_count>=3 ? '3+ exceedances' : p.exceedance_count+(p.exceedance_count===1?' exceedance':' exceedances')))},
   {id:'wq_wqi',     group:'Water quality', label:'Water quality index (CCME)', coll:'nm_wqi', props:'wqi_class', val:p=>p.wqi_class},
   {id:'wq_tds',     group:'Water quality', label:'TDS class', coll:'nm_tds_summary', props:'tds_class', val:p=>p.tds_class},
   {id:'wq_hard',    group:'Water quality', label:'Hardness', coll:'nm_hardness', props:'hardness_class', val:p=>p.hardness_class},
-  {id:'wq_type',    group:'Water quality', label:'Water type (Piper)', coll:'nm_water_type', props:'water_type', val:p=>p.water_type},
+  {id:'wq_type',    group:'Water quality', label:'Water type (same-date ions)', coll:'nm_water_type', props:'water_type', val:p=>p.water_type},
   {id:'wq_sar',     group:'Water quality', label:'Sodium adsorption ratio class', coll:'nm_sar', props:'sar_class', val:p=>p.sar_class},
   {id:'wq_ion',     group:'Water quality', label:'Ion-balance QA', coll:'nm_ion_balance', props:'balance_class', val:p=>p.balance_class},
   {id:'wq_as',      group:'Water quality', label:'Arsenic, latest (vs 0.01 mg/L MCL)', coll:'nm_arsenic_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(0.01,'mg/L')},
-  {id:'wq_no3',     group:'Water quality', label:'Nitrate, latest (vs 10 mg/L MCL)', coll:'nm_nitrate_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(10,'mg/L')},
+  {id:'wq_no3',     group:'Water quality', label:'Nitrate as N, latest (vs 10 mg/L MCL)', coll:'nm_nitrate_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(10,'mg/L')},
   {id:'wq_f',       group:'Water quality', label:'Fluoride, latest (vs 4 mg/L MCL)', coll:'nm_fluoride_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(4,'mg/L')},
   {id:'wq_u',       group:'Water quality', label:'Uranium, latest (vs 0.03 mg/L MCL)', coll:'nm_uranium_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(0.03,'mg/L')},
-  {id:'wq_so4',     group:'Water quality', label:'Sulfate, latest (vs 250 mg/L)', coll:'nm_sulfate_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(250,'mg/L')},
-  {id:'wq_cl',      group:'Water quality', label:'Chloride, latest (vs 250 mg/L)', coll:'nm_chloride_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(250,'mg/L')}
+  {id:'wq_so4',     group:'Water quality', label:'Sulfate, latest (vs 250 mg/L secondary standard)', coll:'nm_sulfate_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(250,'mg/L')},
+  {id:'wq_cl',      group:'Water quality', label:'Chloride, latest (vs 250 mg/L secondary standard)', coll:'nm_chloride_summary', props:'latest_value', num:p=>p.latest_value, classes:mclClasses(250,'mg/L')}
 ];
 function apiLayerById(id){ return API_LAYERS.find(l=>l.id === id); }
 function apiClassOf(spec, p){
@@ -6368,7 +6369,13 @@ async function apiLoadLayer(id){
   if(cached && cached.byIdx) return cached;
   if(cached && cached.promise) return cached.promise;
   const promise = (async()=>{
-    const {features} = await apiFeatures(spec.coll, {properties:'source,id,' + spec.props});
+    // the corrected chemistry published by the Chemistry Explorer (nitrate as N, non-detects 0, water type and charge balance
+    // from same-date ions) replaces the API's own tables; if it can't be read, the API's rows with the nitrate fix
+    let features = null;
+    if(NMW.WQ_CORRECTED_COLLECTIONS.includes(spec.coll)){
+      try{ features = NMW.correctedFeatures(await NMW.loadCorrectedWQ(), spec.coll); }catch(e){ console.warn('corrected chemistry', e); }
+    }
+    if(!features) features = (await apiFeatures(spec.coll, {properties:'source,id,' + spec.props})).features.map(f => ({properties: NMW.fixApiProperties(spec.coll, f.properties || {})}));
     const byIdx = new Map(), counts = new Map();
     for(const f of features){
       const p = f.properties, s = apiSiteIdx(p.source, p.id); if(s == null) continue;
@@ -6402,7 +6409,7 @@ function apiLegendRows(){
   const rows = L_.order.map(c=>`<div class="lg-row"><span class="swatch" style="background:${L_.colors.get(c)}"></span><span class="k">${c} <span style="color:var(--muted)">(${(L_.counts.get(c)||0).toLocaleString()})</span></span></div>`);
   rows.push(`<div class="lg-row"><span class="swatch" style="background:#c9cdc4"></span><span class="k">No API record <span style="color:var(--muted)">(${(NSITES - L_.matched).toLocaleString()})</span></span></div>`);
   if(spec.note) rows.push(`<div class="lg-row" style="color:var(--muted); font-size:10.5px;">${spec.note}</div>`);
-  rows.push(`<div class="lg-row" style="color:var(--muted); font-size:10.5px;">Source: NM Unified Water Data API · ${spec.coll}</div>`);
+  rows.push(`<div class="lg-row" style="color:var(--muted); font-size:10.5px;">Source: NM Unified Water Data API · ${spec.coll}${NMW.WQ_CORRECTED_COLLECTIONS.includes(spec.coll) ? ', corrected by the NM Water Chemistry Explorer (nitrate as N, non-detects 0, same-date ions)' : ''}</div>`);
   return rows;
 }
 async function apiSelectLayer(id){
@@ -6419,7 +6426,7 @@ async function apiSelectLayer(id){
 
 /* ---- D. Popup: live per-well attributes ---- */
 const POPUP_API = [
-  ['nm_waterlevel_trends',   (p,s)=>'API trend: <b>' + (p.trend_category || 'n/a') + '</b>' + (p.slope_per_year != null ? ' (' + p.slope_per_year + ' ' + (p.slope_units || 'ft/yr') + (p.mk_p_value != null ? ', p ' + (p.mk_p_value < 0.001 ? '< 0.001' : '= ' + p.mk_p_value) : '') + (p.mk_tau != null ? ', tau ' + p.mk_tau : '') + (p.span_years != null ? ', ' + p.span_years + ' yr span' : '') + ')' : '') + (s != null && !isNaN(siteTrend[s]) ? ' · this tool: ' + (siteTrend[s] >= 0 ? '+' : '') + siteTrend[s].toFixed(2) + ' ft/yr' : '')],
+  ['nm_waterlevel_trends',   (p,s)=>'API trend: <b>' + (p.trend_category || 'n/a') + '</b>' + (p.slope_per_year != null ? ' (' + (Math.round(-p.slope_per_year * 1000) / 1000) + ' ' + (p.slope_units || 'ft/yr') + ', + = rising' + (p.mk_p_value != null ? ', p ' + (p.mk_p_value < 0.001 ? '< 0.001' : '= ' + p.mk_p_value) : '') + (p.mk_tau != null ? ', tau ' + p.mk_tau : '') + (p.span_years != null ? ', ' + p.span_years + ' yr span' : '') + ')' : '') + (s != null && !isNaN(siteTrend[s]) ? ' · this tool: ' + (siteTrend[s] >= 0 ? '+' : '') + siteTrend[s].toFixed(2) + ' ft/yr' : '')],
   ['nm_waterlevel_data_density', p=>p.observations_per_year != null ? 'Sampling: <b>' + Number(p.observations_per_year).toLocaleString() + ' readings/yr</b>' + (p.mean_interval_days != null ? ' (every ' + p.mean_interval_days + ' d on average)' : '') : null],
   ['nm_monitoring_recency',  p=>'Monitoring: <b>' + p.status + '</b>' + (p.days_since_last != null ? ' (' + Number(p.days_since_last).toLocaleString() + ' d since last reading)' : '')],
   ['nm_mcl_exceedance',      p=>'MCL: <b>' + (p.any_exceedance ? 'exceeds ' + (()=>{ try{ return JSON.parse(p.exceeded_analytes).join(', '); }catch(e){ return p.exceeded_analytes; } })() : 'none exceeded') + '</b>'],
@@ -6529,9 +6536,11 @@ async function fetchRawTimeseries(siteIdxs, onProgress){
 /* -------------------------------------------------------------------- */
 /* 19. Reading quality, API well statistics / water-quality filters, chemistry series */
 /* -------------------------------------------------------------------- */
-if(!state.readQ) state.readQ = {static:false, noDisturbed:false, approved:false, method:'all'};
+if(!state.readQ) state.readQ = {static:false, noDisturbed:true, approved:false, method:'all'};
 if(!state.filters.api) state.filters.api = defaultFilters().api;
-function readQDefault(){ const q = state.readQ; return !q.static && !q.noDisturbed && !q.approved && q.method === 'all' && !q.pumpHeur; }
+function readQDefault(){ const q = state.readQ; return !q.static && q.noDisturbed && !q.approved && q.method === 'all' && !q.pumpHeur; }
+// any reading left out at all (the default leaves out disturbed readings)
+function readQFiltering(){ const q = state.readQ; return q.static || q.noDisturbed || q.approved || q.method !== 'all' || q.pumpHeur; }
 function readPass(){
   const q = state.readQ;
   return fl=>{
@@ -6623,9 +6632,9 @@ function readQFromControls(){
 ['rq-static','rq-nodist','rq-approved','rq-method'].forEach(id=>document.getElementById(id).addEventListener('change', readQFromControls));
 function resetReadQ(apply){
   const was = !readQDefault();
-  state.readQ = {static:false, noDisturbed:false, approved:false, method:'all', pumpHeur:false};
+  state.readQ = {static:false, noDisturbed:true, approved:false, method:'all', pumpHeur:false};
   { const e = document.getElementById('rq-pump'); if(e) e.checked = false; }
-  document.getElementById('rq-static').checked = false; document.getElementById('rq-nodist').checked = false; document.getElementById('rq-approved').checked = false; document.getElementById('rq-method').value = 'all';
+  document.getElementById('rq-static').checked = false; document.getElementById('rq-nodist').checked = true; document.getElementById('rq-approved').checked = false; document.getElementById('rq-method').value = 'all';
   if(was && apply) applyReadingQuality();
 }
 (()=>{
@@ -6682,7 +6691,8 @@ function passesApiFilters(s, A){
   if(A.slopeMin!=null || A.slopeMax!=null || A.sig || A.cat || A.span!=null){
     if(!apiTables.trend) return true;
     if(!t) return false;
-    const sl = t.slope_per_year;
+    // the API's slope is in depth to water (+ = deeper); the filter's numbers are water level, + = rising (shared sign convention)
+    const sl = t.slope_per_year == null ? null : -t.slope_per_year;
     if((A.slopeMin!=null || A.slopeMax!=null) && sl == null) return false;
     if(A.slopeMin!=null && sl < A.slopeMin) return false;
     if(A.slopeMax!=null && sl > A.slopeMax) return false;
@@ -6995,7 +7005,7 @@ window.__hx = Object.assign(window.__hx, {seasonYear, lastCompleteYear: otLastCo
 // Pumping qualifiers come almost entirely from USGS, so other agencies' readings taken while a well (or its neighbour) was
 // pumping get through. Two tools:
 //  A. Reading quality > "Leave out readings far below the well's usual winter level": a reading is marked when its depth to
-//     water is more than T ft (and more than 4 robust SDs) deeper than the median of that well's winter readings (Nov-Mar) in
+//     water is more than T ft (and more than 4 robust SDs) deeper than the median of that well's winter readings (Nov-Feb) in
 //     the five years around it. Winter levels are the least affected by pumping; readings already qualified as pumped are left
 //     to the existing "Exclude pumping / affected readings" option. Wells with fewer than 3 winter readings in that window are
 //     not tested.
@@ -7013,7 +7023,7 @@ function hxPumpCompute(thr){
   for(let s = 0; s < nS; s++){
     const a = R.off[s], b = R.off[s + 1]; if(b - a < 4) continue;
     const win = new Map();   // winter year (Nov-Dec count toward the next year) -> depths (0.01 ft)
-    for(let i = a; i < b; i++){ const di = wvDayInfo(R.day[i]), m = di.month; if(m >= 11 || m <= 3){ const Y = m >= 11 ? di.year + 1 : di.year; let L = win.get(Y); if(!L){ L = []; win.set(Y, L); } L.push(R.v[i]); } }
+    for(let i = a; i < b; i++){ if(R.fl[i] & 2) continue; const di = wvDayInfo(R.day[i]), m = di.month; if(NMW.isWinter(m)){ const Y = NMW.winterYear(di.year, m); let L = win.get(Y); if(!L){ L = []; win.set(Y, L); } L.push(R.v[i]); } }
     if(!win.size) continue;
     const stats = new Map(); let hit = false;
     for(let i = a; i < b; i++){
@@ -7042,7 +7052,7 @@ function hxPumpSub(){ return (state.readQ && state.readQ.pumpHeur && typeof hxPu
 function hxPumpNote(){
   const el = document.getElementById('rq-pump-note'); if(!el) return;
   el.textContent = hxPump.mark ? `${hxPump.n.toLocaleString()} readings at ${hxPump.wells.toLocaleString()} wells are more than ${hxPump.thr} ft below the well's usual winter level` + (state.readQ.pumpHeur ? ' and are left out.' : ' (not left out while this is off).')
-    : 'Marks readings more than the chosen depth below the median of the well\'s winter readings (Nov–Mar) in the five years around them; winter levels are the least affected by pumping. Readings already qualified as pumped are handled by the option above. Wells with fewer than 3 winter readings in that window are not tested.';
+    : 'Marks readings more than the chosen depth below the median of the well\'s winter readings (Nov–Feb) in the five years around them; winter levels are the least affected by pumping. Readings already qualified as pumped are handled by the option above. Wells with fewer than 3 winter readings in that window are not tested.';
 }
 function hxPumpInit(){
   const nd = document.getElementById('rq-nodist'); if(!nd || document.getElementById('rq-pump')) return;
@@ -7400,7 +7410,7 @@ function hxPtmEnsure(){
   for(const s of sites){
     const ser = otAnnual(s); if(ser.length < need) continue; tested++;
     const Y = ser.map(q => q.year), V = ser.map(q => -q.avg);   // water-level sense: up = rising
-    slope[s] = OT.theilSen(Y, V).slope; p[s] = OT.mannKendall(V).p; n++;
+    slope[s] = OT.theilSen(Y, V).slope; p[s] = OT.mannKendall(V, Y).p; n++;
   }
   hxPtm = {key, slope, p, n, tested};
   if(state.colorBy === 'ptrend') setTimeout(() => { try{ renderLegend(); }catch(e){} }, 0);
@@ -8133,7 +8143,7 @@ function wdNotes(s, L, c, rd){
   const maj = L.ocoMaj;
   if(maj && maj.tds > 0){ const t = maj.tds, cls = t < 1000 ? 'fresh (under 1,000 mg/L)' : t < 3000 ? 'slightly saline (1,000–3,000 mg/L)' : t < 10000 ? 'moderately saline (3,000–10,000 mg/L)' : 'highly saline (over 10,000 mg/L)';
     add(`Dissolved solids ${Math.round(t).toLocaleString()} mg/L (${maj.latest_chemistry_date || 'latest sample'}): ${cls}.`, ['usgs']); }
-  if(maj && maj.ion_balance != null && Math.abs(maj.ion_balance) > 5) add(`The major-ion analysis does not balance (${hxFmt(maj.ion_balance, 1)}% charge difference, beyond ±5%): an ion is missing or mis-measured, so treat the water type with caution.`, ['hem']);
+  if(maj && maj.ion_balance != null && Math.abs(maj.ion_balance) > 5) add(`The major-ion analysis does not balance (${hxFmt(maj.ion_balance, 1)}% charge difference: ${NMW.chargeBalanceClass(maj.ion_balance)}, beyond ±5%; over ±10% the water type is not used): an ion is missing or mis-measured, so treat the water type with caution.`, ['hem']);
   // isotopes
   const mi = L.ocoMin;
   if(mi && mi.h2r != null && mi.o18r != null){ const d = mi.h2r - 8 * mi.o18r;

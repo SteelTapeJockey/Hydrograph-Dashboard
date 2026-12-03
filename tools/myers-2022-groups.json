@@ -25,9 +25,14 @@
    ],
    "tool_baseline": {
     "qualifying": 10,
-    "mean_depth_change_ft": 6.67,
-    "median_depth_change_ft": 40.58,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "mean_depth_change_ft": 3.89,
+    "median_depth_change_ft": 34.72,
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 10,
+     "mean_depth_change_ft": 6.67,
+     "median_depth_change_ft": 40.58
+    }
    }
   },
   {
@@ -54,9 +59,14 @@
    ],
    "tool_baseline": {
     "qualifying": 11,
-    "mean_depth_change_ft": 31.72,
+    "mean_depth_change_ft": 31.73,
     "median_depth_change_ft": 39.66,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 11,
+     "mean_depth_change_ft": 31.72,
+     "median_depth_change_ft": 39.66
+    }
    }
   },
   {
@@ -125,9 +135,14 @@
    ],
    "tool_baseline": {
     "qualifying": 53,
-    "mean_depth_change_ft": 28.17,
-    "median_depth_change_ft": 22.48,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "mean_depth_change_ft": 28.05,
+    "median_depth_change_ft": 24.07,
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 53,
+     "mean_depth_change_ft": 28.17,
+     "median_depth_change_ft": 22.48
+    }
    }
   },
   {
@@ -231,9 +246,14 @@
    ],
    "tool_baseline": {
     "qualifying": 88,
-    "mean_depth_change_ft": 17.29,
-    "median_depth_change_ft": 18.14,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "mean_depth_change_ft": 17.35,
+    "median_depth_change_ft": 17.38,
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 88,
+     "mean_depth_change_ft": 17.29,
+     "median_depth_change_ft": 18.14
+    }
    }
   },
   {
@@ -257,7 +277,12 @@
     "qualifying": 6,
     "mean_depth_change_ft": -0.72,
     "median_depth_change_ft": 4.21,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 6,
+     "mean_depth_change_ft": -0.72,
+     "median_depth_change_ft": 4.21
+    }
    }
   },
   {
@@ -290,7 +315,12 @@
     "qualifying": 14,
     "mean_depth_change_ft": 6.78,
     "median_depth_change_ft": 6.38,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 14,
+     "mean_depth_change_ft": 6.78,
+     "median_depth_change_ft": 6.38
+    }
    }
   },
   {
@@ -316,9 +346,14 @@
    ],
    "tool_baseline": {
     "qualifying": 10,
-    "mean_depth_change_ft": 2.96,
-    "median_depth_change_ft": 1.21,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "mean_depth_change_ft": 2.92,
+    "median_depth_change_ft": 1.61,
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 10,
+     "mean_depth_change_ft": 2.96,
+     "median_depth_change_ft": 1.21
+    }
    }
   },
   {
@@ -360,9 +395,14 @@
    ],
    "tool_baseline": {
     "qualifying": 26,
-    "mean_depth_change_ft": 1.17,
+    "mean_depth_change_ft": 1.04,
     "median_depth_change_ft": -0.65,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 26,
+     "mean_depth_change_ft": 1.17,
+     "median_depth_change_ft": -0.65
+    }
    }
   },
   {
@@ -387,9 +427,14 @@
    ],
    "tool_baseline": {
     "qualifying": 9,
-    "mean_depth_change_ft": 1.25,
-    "median_depth_change_ft": 1.33,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "mean_depth_change_ft": 1.23,
+    "median_depth_change_ft": 1.22,
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 9,
+     "mean_depth_change_ft": 1.25,
+     "median_depth_change_ft": 1.33
+    }
    }
   },
   {
@@ -439,9 +484,14 @@
    ],
    "tool_baseline": {
     "qualifying": 34,
-    "mean_depth_change_ft": 6.73,
+    "mean_depth_change_ft": 6.76,
     "median_depth_change_ft": 9.84,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 34,
+     "mean_depth_change_ft": 6.73,
+     "median_depth_change_ft": 9.84
+    }
    }
   },
   {
@@ -468,9 +518,14 @@
    ],
    "tool_baseline": {
     "qualifying": 11,
-    "mean_depth_change_ft": -7.17,
+    "mean_depth_change_ft": -6.78,
     "median_depth_change_ft": 4.54,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 11,
+     "mean_depth_change_ft": -7.17,
+     "median_depth_change_ft": 4.54
+    }
    }
   },
   {
@@ -580,9 +635,14 @@
    ],
    "tool_baseline": {
     "qualifying": 89,
-    "mean_depth_change_ft": 2.38,
-    "median_depth_change_ft": 3.4,
-    "computed": "2026-11-09, readings through 2026-10-21, default reading quality"
+    "mean_depth_change_ft": 2.4,
+    "median_depth_change_ft": 3.88,
+    "computed": "2026-12-01, readings through 2026-10-21, default reading quality (disturbed readings left out, the shared rule in nm-water-methods.js)",
+    "before_shared_rule": {
+     "qualifying": 89,
+     "mean_depth_change_ft": 2.38,
+     "median_depth_change_ft": 3.4
+    }
    }
   }
  ],

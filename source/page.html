@@ -123,7 +123,7 @@
       <div class="section" id="sec-readq">
         <h4>Reading quality</h4>
         <div class="row"><label><input type="checkbox" id="rq-static"> Static water levels only</label></div>
-        <div class="row"><label><input type="checkbox" id="rq-nodist"> Exclude pumping / affected readings</label></div>
+        <div class="row"><label><input type="checkbox" id="rq-nodist" checked> Exclude pumping / affected readings</label></div>
         <div class="row"><label><input type="checkbox" id="rq-approved"> Approved data only</label></div>
         <select class="selfield" id="rq-method" style="margin-top:6px;">
           <option value="all">Manual and continuous-logger readings</option>
@@ -135,7 +135,7 @@
       <div class="section" id="sec-wstats">
         <h4>Well statistics <span class="hint" id="ws-load" style="font-weight:400;"></span></h4>
         <div class="numrow"><input class="numfield" type="number" step="any" id="ws-slope-min" placeholder="slope min"><span>to</span><input class="numfield" type="number" step="any" id="ws-slope-max" placeholder="slope max"></div>
-        <p class="hint" style="margin-top:2px;">Depth-to-water trend from the API, ft/yr (positive = water level falling).</p>
+        <p class="hint" style="margin-top:2px;">Water-level trend from the API, ft/yr (+ = rising, − = falling).</p>
         <div class="row"><label><input type="checkbox" id="ws-sig"> Statistically significant trends only (Mann-Kendall p &lt; 0.05)</label></div>
         <select class="selfield" id="ws-cat" style="margin-top:6px;"><option value="">Any trend category</option></select>
         <div class="numrow" style="margin-top:6px;"><label style="flex:1.6; font-size:12px; color:var(--ink-2);">Min. record span (yr)</label><input class="numfield" type="number" min="0" step="any" id="ws-span"></div>
@@ -658,7 +658,7 @@
     <div id="sw-tools">
       <span class="seg"><button id="sw-mode-depth" class="active">Depth to water</button><button id="sw-mode-elev">Water-surface elev.</button></span>
       <label><input type="checkbox" id="sw-flag"> Flag likely bad readings</label>
-      <label>Yearly line: <select id="sw-method" class="selfield" style="width:auto;"><option value="weighted">mean of all readings</option><option value="mean">mean of monthly values</option><option value="median">median of monthly values</option></select></label>
+      <label>Yearly line: <select id="sw-method" class="selfield" style="width:auto;"><option value="median" selected>median of monthly values</option><option value="mean">mean of monthly values</option><option value="weighted">mean of all readings</option></select></label>
       <span style="flex:1"></span>
       <button class="btn" id="sw-raw" style="padding:5px 10px;" title="Every reading for this well with its site metadata joined on each row (CSV)">Raw data (CSV)</button>
       <button class="btn" id="sw-csv" style="padding:5px 10px;">Export CSV</button>
@@ -755,7 +755,7 @@
 
       <h3 id="h-prep">Preparing readings</h3>
       <ul>
-        <li><b>Reading quality:</b> uses the API's qualifier, approval status and measurement type per reading. The options keep static levels only, drop pumping or otherwise affected readings, keep approved data only, or include or exclude continuous-logger readings.</li>
+        <li><b>Reading quality:</b> uses the API's qualifier, approval status and measurement type per reading. Pumping or otherwise affected readings are left out by default, as in every NM water app (a qualifier saying "not affected" does not count). The options keep static levels only, keep pumping or otherwise affected readings (untick), keep approved data only, or include or exclude continuous-logger readings.</li>
         <li><b>Multi-agency wells:</b> one physical well can appear under two agencies. Each cross-agency cluster is always merged into one well carrying every agency's readings, listed under NMBGMR where it has one, else under the longest record. Before merging, each partner agency's readings are compared with the kept well's in months both measured; if there are at least 3, their median difference (for example a different measuring point) is removed from the partner's readings, so switching agency does not make a step. A month that two agencies report with the same monthly value (within 0.05 ft) is the same measurement stored twice and is counted once; different values in the same month are both kept. Since the composite uses one value per month, a duplicate can never count twice. The links come from the API's cross-agency clusters and NMBGMR cross-reference IDs.</li>
         <li><b>Likely data-entry errors</b> (Data quality): a monthly or yearly value is flagged when it lies outside both of its neighbours by at least <i>t</i> × 25 ft and by more than <i>t</i> × √<i>n</i> of the neighbours' size (<i>n</i> = readings behind the value), and by more than 1.5 times the gap between the neighbours. <i>t</i> = 0.6 (Lenient, default), 0.4 (Moderate) or 0.25 (Strict). Flagged values are left out; the table lists them.</li>
         <li><b>Season:</b> only readings in the chosen months count, before anything else is computed. A range across the new year counts as one season: Winter (Nov–Feb) 2020 is Nov–Dec 2019 plus Jan–Feb 2020. Winter levels are least affected by irrigation pumping.</li>
@@ -841,7 +841,7 @@
         <li><b>Spread between wells</b> (Display): a dotted band holding the middle half of the wells (25th to 75th percentile) each year. For the feet methods, each well's own reading of the change is its value minus its fitted level, so the band shows how much wells disagree, which the 95% bootstrap band (how sure the median is) does not.</li>
         <li><b>Small multiples</b> (Wells and Composite views): one small chart per well, or per group when the composite is grouped, on the same time axis. "Same range, own mean removed" gives every tile the same span of feet so shapes compare directly (Barthel and others, 2022); in the Composite view the composite median is drawn faintly behind each well.</li>
         <li><b>Trend over the period shown</b> (map colour): each selected well's Theil–Sen trend over the Period, Season and water-year settings in use, in ft/yr, + = rising. Wells need the Trend table's minimum years in the period. The API's own trend layer covers each well's whole record instead.</li>
-        <li><b>Likely pumped readings</b> (Reading quality): pumping qualifiers come almost entirely from USGS. This option leaves out readings more than 10, 25, 50 or 100 ft below the median of the well's winter readings (Nov–Mar) in the five years around them; wells with fewer than 3 such winter readings are not tested.</li>
+        <li><b>Likely pumped readings</b> (Reading quality): pumping qualifiers come almost entirely from USGS. This option leaves out readings more than 10, 25, 50 or 100 ft below the median of the well's winter readings (Nov–Feb) in the five years around them; readings already qualified as pumping or affected are not part of that winter level; wells with fewer than 3 such winter readings are not tested.</li>
         <li><b>Production wells</b> (Data filters): each selected well is matched to its own OSE point of diversion (OSE W2W well PODs: within 40 m and of the same depth, within 25 ft or 15%; or, without depths, the only precisely located POD within 15 m) and its permitted use read. Uses counted as production: irrigation, municipal, industrial, commercial, mining, public supply, mutual domestic water association, oil production and secondary recovery, dairy, utility, subdivision, school, mobile-home park, pollution recovery and dewatering. Wells with no matching POD count as not production. The well's card shows its POD.</li>
         <li><b>Vertical datum</b> (elevation mode): site elevations given in NGVD 29 (about 17,000 USGS wells) are raised to NAVD 88 with NOAA's VERTCON (0.5 to 6 ft in New Mexico), so wells and USGS 3DEP share one datum. The datum of each well comes from the site table next to the page.</li>
         <li><b>Data-issues report</b> (Data quality): one CSV of problems found in the data for the data providers: links between wells more than 1 km apart, linked wells with very different depths, one well linked to several nested wells, merged wells whose readings disagree by 10 ft or more, site elevations more than 300 ft from 3DEP, readings dated in the future or before 1900, readings deeper than the well, wells placed outside New Mexico, likely data-entry errors, likely pumped readings, and wells whose level differs by more than 150 ft from the median of their neighbours within 5 km after the mapped water-table surface is removed (a wrong elevation, location or depth, or a well in a confined, perched or deeper unit).</li>
@@ -961,6 +961,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/pako.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js"></script>
+<script>
+/* nm-water-methods.js BEGIN */
+<!-- @include nm-water-methods.js -->
+/* nm-water-methods.js END */
+</script>
 <script>
 <!-- @include data.js -->
 </script>

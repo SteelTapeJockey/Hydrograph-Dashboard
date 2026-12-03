@@ -8,7 +8,6 @@
     "check": "node build.mjs --check",
     "serve": "python3 -m http.server 8765",
     "test": "python3 tools/regress.py",
-    "snapshot": "node tools/build-snapshot.mjs . readings-snapshot.bin",
-    "water-systems": "python3 tools/build-water-systems.py"
+    "snapshot": "node tools/build-snapshot.mjs . readings-snapshot.bin"
   }
 }

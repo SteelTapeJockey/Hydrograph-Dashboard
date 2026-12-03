@@ -1,0 +1,4 @@
+readings-snapshot.bin
+node_modules/
+_site/
+__pycache__/

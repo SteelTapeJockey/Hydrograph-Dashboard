@@ -13,17 +13,18 @@ This folder is complete: upload all of it and the site has everything it needs.
 | `nm-site-metadata.json` | Well details the API doesn't serve, including each well's vertical datum. |
 | `literature-readings.csv` | Readings from NMBGMR open-file reports that the API doesn't have yet. |
 | `nm-water-table.bin` | Regional water-table grid (NMBGMR 2026 Depth to Water Map v2). |
-| `context-data.bin` | Context drawn under the composite and used in the area summary: U.S. Drought Monitor weekly area shares (state, counties, HUC-8s, HUC-10s), screened OSE metered pumping by well, and NMED public water systems. Rebuild with `tools/build-context-data.py`. |
-| `water-systems.js` | Data for the water-systems screen (see below). |
+| `context-data.bin` | Context drawn under the composite and used in the area summary: U.S. Drought Monitor weekly area shares (state, counties, HUC-8s, HUC-10s), OSE metered pumping by well (cleaned totals: meter readings less those the harvester flags as bad for totals, the rule every NM water app shares), and NMED public water systems. Rebuild with `tools/build-context-data.py`. |
+| `source/nm-water-methods.js` | The rules shared by every NM water app (which readings count, water years, winters, trend test, matched wells, chemistry corrections, sign convention, API address). Same file in every app; don't edit it here. |
 | `source/page.html`, `app.js`, `styles.css`, `data.js` | The app's source: layout and help, code, styling, built-in boundaries and the published numbers the area comparisons use (Myers 2022, Technical Report 34, Rinehart et al. 2016). |
-| `source/water-systems-screen-*` | Code and styling for the water-systems screen (see below). |
 | `build.mjs`, `package.json` | `node build.mjs` rebuilds `index.html` from `source/`; `package.json` has shortcuts for the commands. |
-| `tools/` | `build-snapshot.mjs` (readings snapshot), `build-water-systems.py` (water-systems data), `build-context-data.py` (drought, pumping and public water systems; reads the OSE meter harvest, the Drought vs Groundwater dashboard's Drought Monitor files and the small water systems tool's data), `regress.py` + two `.json` files (regression test). |
+| `tools/` | `build-snapshot.mjs` (readings snapshot), `build-context-data.py` (drought, pumping and public water systems; reads the OSE meter harvest, the Drought vs Groundwater dashboard's Drought Monitor files and the small water systems tool's data) with `nm_water_methods.py` (the shared rules), `regress.py` + two `.json` files (regression test). |
 | `.github/workflows/` | `pages.yml` publishes the site and rebuilds the snapshot every Sunday; `build-check.yml` checks `index.html` matches `source/`. |
 
-## Water-systems screen
-The screen for small community water systems (from another session) is included but not connected to the app, as it was before.
-Connecting it adds a "Water systems" tab.
+## Water systems
+The unconnected water-systems screen was removed on 2026-12-02: NM-Small-Water-Systems is the maintained tool for small community water systems, and the copy here had drifted from it (its own trend without a significance test).
+
+## Shared methods
+Which readings count (pumping or affected readings left out by default), water years, Nov–Feb winters, one value per well per year (the median of its monthly means), the trend test (Theil–Sen with a tie- and autocorrelation-corrected Mann–Kendall, p < 0.05), matched wells, the corrected chemistry the water-quality layers read (published by NM-Water-Chemistry-Explorer) and the sign of rates (+ = rising) are the same in every NM water app: `source/nm-water-methods.js`.
 
 ## Upload to GitHub
 1. Delete the old files and folders in the repository.
