@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NM Groundwater Levels — Hydrograph Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230f6e63' d='M16 3C16 3 6 14 6 20a10 10 0 0 0 20 0C26 14 16 3 16 3z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -894,7 +895,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
           <button class="toggle-all-btn" data-target="studyarea-list">All / None</button>
         </div>
         <div id="studyarea-list"></div>
-        <p class="hint">From NMBGMR's Aquifer Mapping Program project boundaries (41 named study areas). These overlap each other in many places, so a well inside more than one will pass the filter if <em>any</em> of its study areas are checked.</p>
+        <p class="hint">From NMBGMR's Aquifer Mapping Program project boundaries: 41 named study areas (Mimbres Basin, Estancia Basin and Gila-Animas each have two boundaries from different mapping phases, 44 boundaries in all). These overlap each other in many places, so a well inside more than one will pass the filter if <em>any</em> of its study areas are checked.</p>
       </div>
       <div class="section">
         <div class="section-head-row">
@@ -934,8 +935,8 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
       <div class="section" id="sec-wstats">
         <h4>Well statistics <span class="hint" id="ws-load" style="font-weight:400;"></span></h4>
         <div class="numrow"><input class="numfield" type="number" step="any" id="ws-slope-min" placeholder="slope min"><span>to</span><input class="numfield" type="number" step="any" id="ws-slope-max" placeholder="slope max"></div>
-        <p class="hint" style="margin-top:2px;">Water-level trend from the API, ft/yr (+ = rising, − = falling).</p>
-        <div class="row"><label><input type="checkbox" id="ws-sig"> Statistically significant trends only (Mann-Kendall p &lt; 0.05)</label></div>
+        <p class="hint" style="margin-top:2px;">Water-level trend from the API's own table (whole record, its own Mann-Kendall test, not the correction used in this tool), ft/yr (+ = rising, − = falling).</p>
+        <div class="row"><label><input type="checkbox" id="ws-sig"> Statistically significant trends only (the API's own Mann-Kendall test, p &lt; 0.05)</label></div>
         <select class="selfield" id="ws-cat" style="margin-top:6px;"><option value="">Any trend category</option></select>
         <div class="numrow" style="margin-top:6px;"><label style="flex:1.6; font-size:12px; color:var(--ink-2);">Min. record span (yr)</label><input class="numfield" type="number" min="0" step="any" id="ws-span"></div>
         <div class="numrow"><label style="flex:1.6; font-size:12px; color:var(--ink-2);">Min. readings per year</label><input class="numfield" type="number" min="0" step="any" id="ws-obsyr"></div>
@@ -973,6 +974,8 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
           <button class="btn" id="btn-draw">✎ Draw polygon</button>
           <button class="btn" id="btn-upload">⇪ Upload GeoJSON</button>
         </div>
+        <label style="display:flex; gap:7px; align-items:flex-start; margin-top:10px; font-size:12.5px;" title="Counties, basins, HUCs, aquifer extents, study areas, GWFS regions and drawn or uploaded shapes can be mixed"><input type="checkbox" id="area-multi" style="margin-top:3px;"><span><b>Select several areas.</b> Each pick below, or clicked on the map, is added to the selection instead of replacing it.</span></label>
+        <div class="chip-list" id="area-chips" style="display:none;"></div>
         <button class="btn full" id="btn-clear-selection" style="margin-top:8px;">✕ Clear area &amp; reset everything</button>
         <input type="file" id="file-upload-input" accept=".json,.geojson,application/geo+json">
         <p class="hint">Draw: click to place vertices, double-click (or the “finish” chip) to close the shape.</p>
@@ -1017,7 +1020,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <select class="selfield" id="studyarea-select">
           <option value="">Choose a study area…</option>
         </select>
-        <p class="hint">From NMBGMR's Aquifer Mapping Program (44 project boundaries — a few locations have separate entries for distinct mapping phases, shown with their year range).</p>
+        <p class="hint">From NMBGMR's Aquifer Mapping Program: 44 project boundaries for 41 named study areas (Mimbres Basin, Estancia Basin and Gila-Animas each have two entries for distinct mapping phases, shown with their year range).</p>
       </div>
       <div class="section">
         <h4>Groundwater summary region (GWFS)</h4>
@@ -1147,8 +1150,8 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
       <div class="stat-grid">
         <div class="cell"><div class="v" id="stat-nqual">–</div><div class="l">wells qualify</div></div>
         <div class="cell"><div class="v" id="stat-npoints">–</div><div class="l" id="stat-npoints-l">years plotted</div></div>
-        <div class="cell"><div class="v" id="stat-meanchg">–</div><div class="l">composite trend / yr</div></div>
-        <div class="cell"><div class="v" id="stat-medchg">–</div><div class="l">median Δ, first→last</div></div>
+        <div class="cell"><div class="v" id="stat-meanchg">–</div><div class="l">composite trend / yr (+ = rising)</div></div>
+        <div class="cell"><div class="v" id="stat-medchg">–</div><div class="l">median Δ, first→last (+ = rising)</div></div>
       </div>
 
 
@@ -1470,14 +1473,14 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
       <span id="sw-chem-msg" style="font-size:12px; color:var(--muted); margin-left:8px;"></span>
       <div id="sw-chem-wrap" style="height:170px; display:none; margin-top:6px;"><canvas id="sw-chem-canvas"></canvas></div>
     </div>
-    <div id="sw-foot">Dots are the mean of all readings in each month (the dataset stores monthly means, not individual readings); the orange line is the yearly value, chosen above. Flagged months (red ×) are left out of the yearly mean and marked in the export.</div>
+    <div id="sw-foot">Dots are the mean of all readings in each month (the dataset stores monthly means, not individual readings); the orange line is the yearly value, chosen above. Flagged months (red ×) are left out of the yearly value and marked in the export.</div>
   </div>
 </div>
 
 <div id="trend-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Trend table"><div id="trend-card">
   <div id="trend-head"><h3>Trends by well</h3><label style="font-size:12px; color:var(--ink-2);">Min. years <input id="trend-miny" type="number" min="3" max="60" value="10" class="numfield" style="width:56px;"></label><button type="button" class="btn" id="trend-csv">Download CSV</button><button type="button" class="btn" id="trend-close">Close</button></div>
   <div id="trend-sum"></div>
-  <div id="trend-note">Slope = Theil–Sen estimate on each well's yearly means over the period shown, in ft per year; positive means the water level is rising (depth to water getting smaller), whichever way the chart is showing it. Wells with fewer years than the minimum are listed without a trend (short records give unreliable slopes). p is Mann–Kendall (optimistic, since yearly values are autocorrelated). Flagged readings are left out. Click a heading to sort and a row to find the well.</div>
+  <div id="trend-note">Slope = Theil–Sen estimate on each well's yearly values (the median of the year's monthly means) over the period shown, in ft per year; positive means the water level is rising (depth to water getting smaller), whichever way the chart is showing it. Wells with fewer years than the minimum are listed without a trend (short records give unreliable slopes). p is Mann–Kendall, tie-corrected, with a correction for neighbouring years being alike (autocorrelation) when there are 8 or more years; p &lt; 0.05 is called significant. Flagged readings are left out. Click a heading to sort and a row to find the well.</div>
   <div id="trend-scroll"><table id="trend-table"><thead><tr><th data-k="id">Well</th><th data-k="src">Source</th><th data-k="y0">Period</th><th data-k="nYears">Years</th><th data-k="nPts">Readings</th><th data-k="slope">Trend ft/yr</th><th data-k="p">p</th><th data-k="change">Change ft</th></tr></thead><tbody id="trend-body"></tbody></table></div>
 </div></div>
 <div id="cmp-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Compare periods"><div id="cmp-card">
@@ -1495,7 +1498,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
   <div id="cmp-scroll">
     <table id="cmp-summary"></table>
     <div id="cmp-histbox"><canvas id="cmp-hist"></canvas></div><div id="cmp-histnote"></div>
-    <p class="hint" style="margin:6px 0;">Each well is summarised from its own readings inside each period (flagged readings, the Season, water years and the reading-quality filters apply; the Period control does not). Mean depth = mean of the yearly means; trend = Theil–Sen slope of the yearly means (needs the minimum years); positive change or trend means the water level is rising (depth to water getting smaller). Change is only computed for wells with enough years in both periods. Click a heading to sort and a row to find the well.</p>
+    <p class="hint" style="margin:6px 0;">Each well is summarised from its own readings inside each period (flagged readings, the Season, water years and the reading-quality filters apply; the Period control does not). Mean depth = mean of the yearly values; trend = Theil–Sen slope of the yearly values, each the median of the year's monthly means (needs the minimum years); positive change or trend means the water level is rising (depth to water getting smaller). Change is only computed for wells with enough years in both periods. Click a heading to sort and a row to find the well.</p>
     <table id="cmp-table"><thead><tr><th data-k="id">Well</th><th data-k="src">Source</th><th data-k="AnYears">A years</th><th data-k="Amean">A mean depth ft</th><th data-k="Aslope">A trend ft/yr</th><th data-k="BnYears">B years</th><th data-k="Bmean">B mean depth ft</th><th data-k="Bslope">B trend ft/yr</th><th data-k="chg">Change ft</th><th data-k="dslope">Trend change ft/yr</th></tr></thead><tbody id="cmp-body"></tbody></table>
   </div>
 </div></div>
@@ -1515,7 +1518,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
 
       <h3 id="h-start">Quick start</h3>
       <ol>
-        <li><b>Select wells</b> (Map screen, left panel): a county, OSE groundwater basin, HUC-8 or HUC-10, an aquifer area, an NMBGMR groundwater-summary (GWFS) region or sub-region, a drawn polygon, or clicked wells.</li>
+        <li><b>Select wells</b> (Map screen, left panel): a county, OSE groundwater basin, HUC-8 or HUC-10, an aquifer area, an NMBGMR groundwater-summary (GWFS) region or sub-region, a drawn polygon, or clicked wells. Tick <b>Select several areas</b> to add more than one: every pick (from a list, or by clicking the map) is added, shapes can be mixed in, and the wells are those inside any of them. The chips under the tick box remove one area at a time.</li>
         <li><b>Filter</b> (Hydrographs screen, and the hydrograph side of Side by side: the Data filters section under the stats, with the Period below it): source, depth, period of record, aquifer, reading quality and so on. The Map screen is only for choosing the area or wells.</li>
         <li><b>Look at the wells</b> ("View hydrographs" on the map, or the Hydrographs screen at the top; Wells view is the default): each selected well's readings (raw, monthly or annual), with a list of the wells beside the chart.</li>
         <li><b>Build a composite</b> (Composite tab, optional): one hydrograph for the selection, with the number of wells behind each year as grey bars. Its method, minimum wells per year and record rules are in the panel beside the chart.</li>
@@ -1527,14 +1530,14 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
       <ul>
         <li><b>What a line is:</b> one well, joined in time order and broken where it has no reading for more than 3 years. The <b>Time step</b> switch above the chart sets what each point is:
           <ul>
-            <li><b>Raw readings</b> (default): every reading. All readings are kept in this browser with the saved copy (about 11 MB, depth to the nearest 0.01 ft), so any selection draws at once. Readings from the same well at partner agencies are merged in, with the same reference-point offset the merge uses, and a partner reading within 0.05 ft of one already in that month counts once. Readings added from published reports, your files and Ocotillo are included (Ocotillo provides monthly means, drawn mid-month). Very dense logger records are thinned for drawing only; tooltips and exports keep every reading.</li>
+            <li><b>Raw readings</b> (default): every reading that passes the Reading quality setting (pumping or affected readings are left out unless you untick that box). All readings are kept in this browser with the saved copy (about 11 MB, depth to the nearest 0.01 ft), so any selection draws at once. Readings from the same well at partner agencies are merged in, with the same reference-point offset the merge uses, and a partner reading within 0.05 ft of one already in that month counts once. Readings added from published reports, your files and Ocotillo are included (Ocotillo provides monthly means, drawn mid-month). Very dense logger records are thinned for drawing only; tooltips and exports keep every reading.</li>
             <li><b>Monthly:</b> the mean of the readings in each month.</li>
-            <li><b>Annual:</b> the mean of the readings in each year (water year if that option is on), the same yearly value as the single-well card's default. The composite's own annual value is set separately in its method panel.</li>
+            <li><b>Annual:</b> the tool's yearly value, the median of the year's monthly means (water year if that option is on), the same yearly value as the single-well card's default. The composite's own annual value is set separately in its method panel.</li>
           </ul>
           The same wells are drawn at every step (ranked by monthly values), so switching changes only the points.</li>
         <li><b>Settings that apply:</b> the period slider, season (only those months are drawn), bad-reading removal (readings in flagged months are left out; Annual also drops flagged years), depth or elevation, "Normalize per well" (anomaly from the well's own mean, or percent of its range), Data filters, reading quality, Ocotillo, published-report and file readings, and the multi-agency merge. Water years change only the Annual step; raw readings and months are drawn at their own dates.</li>
         <li><b>Colour:</b> each well its own colour, or by the "Group by" setting (well depth, depth to water, formation, aquifer, extent, study area, source). Hydrograph clusters are built from the composite, so they show in the Composite tab only.</li>
-        <li><b>Nothing hidden by default:</b> readings flagged as likely data-entry errors are drawn and marked with a red × (the composite leaves them out; "Wells view: hide flagged readings too" in Data quality hides them here as well). No reading-quality filter is on until you set one, readings from every agency at the same well are merged in, and readings added from reports, files and Ocotillo are included. Only readings that can't be placed (dates in the future or before 1800, non-numeric values) are dropped.</li>
+        <li><b>What is hidden by default:</b> readings the agency qualified as pumping or affected are left out (untick "Exclude pumping / affected readings" in Reading quality to keep them). Readings flagged as likely data-entry errors are drawn and marked with a red × (the composite leaves them out; "Wells view: hide flagged readings too" in Data quality hides them here as well). No other reading-quality filter is on until you set one, readings from every agency at the same well are merged in, and readings added from reports, files and Ocotillo are included. Only readings that can't be placed (dates in the future or before 1800, non-numeric values) are dropped.</li>
         <li><b>How many:</b> up to "Max. wells to draw" (Display, default 500) are drawn, the wells with the most monthly values first. The list beside the chart has every selected well with readings, including those not drawn (Card opens any of them), and the readings download covers every selected well.</li>
         <li><b>The list:</b> source, first and last year, months of data, latest value and the well's own trend (Theil–Sen slope of its yearly values, + = rising). Sort it, search it, click a row to find the well on the map, or open its <b>Card</b>. Untick <b>use</b> to leave a well out of the composite; it stays drawn here, grey and dashed.</li>
         <li><b>Precision:</b> depth to water is kept to 0.01 ft. Readings are rounded to 0.01 ft as they are loaded, so two copies of one reading that differ only past the second decimal count once. The readings download keeps the API's value as served (parameter_value) and adds depth_to_water_ft, rounded to 0.01 ft.</li>
@@ -1607,7 +1610,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
             <li><b>Matched wells (ft)</b> (default): a two-way fixed-effects fit, <i>value(well, year) = a<sub>well</sub> + b<sub>year</sub></i>, to all wells at once. <i>a</i> is each well's own typical level, so it cancels out; <i>b</i> is the composite. The mean line is the least-squares fit. The median line is the same model fitted robustly: iteratively reweighted least squares with Huber weights (c = 1.345 × the robust scale of the residuals; Huber, 1981), so outlying readings count less. (Earlier versions used median polish, which a review found biased by about 2 ft over 65 years on unbalanced networks; the reweighted fit removes that bias.) With the season option on, each well has two levels, one for its warm-season (Apr–Sep) and one for its cool-season (Oct–Mar) readings. Every year is tied to every other year through all the wells they share, not through one chain, so no single link can shift the rest. Only wells and years connected to the best-measured year through shared wells are used. The line is shifted so the first plotted year is 0. This is the same idea as a repeat-sales price index (Bailey et al., 1963) and as two-way panel regression.</li>
             <li><b>Area units (ft):</b> the matched-wells fit inside each HUC-10, then the HUC-10 series combined the same way, each weighted by its area (see the list above).</li>
           </ul>
-          For depth to water, values are multiplied by −1, so a rising water table plots upward.</li>
+          For depth to water the chart's axis is flipped (deeper water lower), so a rising water table plots upward; numbers written beside the chart are + = rising.</li>
         <li><b>Composite:</b> for each year, the median (dashed) and mean (solid) across the wells with a value that year (for matched wells, the robust and least-squares fits), with area weighting when it is on. A year with fewer wells than <i>Min. wells per year</i> (default 5) is left empty and its bar turns red. Years with fewer than 10 wells get hollow markers.</li>
         <li><b>Change, first to last year</b> (the number above the chart, the report, the area summary): measured between the first and last plotted years that have at least 10 wells (all plotted years when fewer), so a thin year at either end, which has little to tie it to the rest, does not set the number.</li>
         <li><b>Does the season matter?</b> The wells that also have winter readings (Nov–Feb) are refitted with their winter readings only and with their all-year values, the same wells over the same years, and the change from the first to the last year (years with at least 10 wells) is compared, for the whole record and for the last 30 years. If they differ by 5 ft or more and by a quarter of the all-year change, a caution above the chart gives both numbers and offers winter readings only: the usual cause is summer pumping that deepens readings more in some years than others. Tested on 161 areas, the older check that compared the cool and warm halves fired in 78% of them and was rarely right, so it was replaced.</li>
@@ -1619,8 +1622,9 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
       <h3 id="h-trend">Trends</h3>
       <ul>
         <li><b>Theil–Sen slope</b> (Theil, 1950; Sen, 1968): the median of all pairwise slopes between years, in ft per year. Insensitive to outliers.</li>
-        <li><b>Mann–Kendall test</b> (Mann, 1945; Kendall, 1975): the sign of every pair of years gives S; its variance is corrected for ties, and p is two-sided. Annual values are autocorrelated, so p-values are optimistic.</li>
+        <li><b>Mann–Kendall test</b> (Mann, 1945; Kendall, 1975): the sign of every pair of years gives S; its variance is corrected for ties, and p is two-sided. Neighbouring years are usually alike (autocorrelation), which makes an uncorrected p-value too small, so with 8 or more years the variance is also multiplied by (1 + r)/(1 − r), where r is the lag-1 autocorrelation of the residuals around the Theil–Sen line (r held between 0 and 0.97; the same correction in every NM water app). Fewer than 8 years: no correction. A straight line fitted to a curved trend leaves alike-looking residuals, so the correction also discounts strong curved trends: it is conservative. p &lt; 0.05 is called significant.</li>
         <li>Per well: the median slope across wells with a bootstrap 95% CI, the share of wells falling, and the number with p &lt; 0.05. For the composite: the Theil–Sen slope of the yearly median.</li>
+        <li><b>Sign:</b> every rate and change written as a number (tiles, notes, area summary, report, exports) is + = water level rising, − = falling, whichever way the chart is drawn. In depth-to-water mode the chart itself puts deeper water lower, so a falling water table runs down the page while its numbers are negative.</li>
       </ul>
 
       <h3 id="h-groups">Groups, clusters and season compare</h3>
@@ -1645,7 +1649,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <li><b>Vertical datum</b> (elevation mode): site elevations given in NGVD 29 (about 17,000 USGS wells) are raised to NAVD 88 with NOAA's VERTCON (0.5 to 6 ft in New Mexico), so wells and USGS 3DEP share one datum. The datum of each well comes from the site table next to the page.</li>
         <li><b>Data-issues report</b> (Data quality): one CSV of problems found in the data for the data providers: links between wells more than 1 km apart, linked wells with very different depths, one well linked to several nested wells, merged wells whose readings disagree by 10 ft or more, site elevations more than 300 ft from 3DEP, readings dated in the future or before 1900, readings deeper than the well, wells placed outside New Mexico, likely data-entry errors, likely pumped readings, and wells whose level differs by more than 150 ft from the median of their neighbours within 5 km after the mapped water-table surface is removed (a wrong elevation, location or depth, or a well in a confined, perched or deeper unit).</li>
         <li><b>Mapped water table (an estimate, not a measurement)</b> (Data filters, map colour, Group by): the map below is interpolated from wells, largely the same wells the tool shows, so it adds no independent information where wells are dense and is least certain exactly where wells are sparse. Use it to screen and group wells, never as a source of truth; nothing in the tool's interpretation notes or area summary relies on it. each well's mean water-level elevation (land elevation minus the mean of its yearly depths to water) minus the water-table elevation of the NMBGMR (2026) Depth to Water Map of New Mexico v2 at the well. The map's 100-ft water-level-elevation contours are gridded here at 0.01° (about 1 km) by linear interpolation between contours (within 16 ft of the contours at 90% of wells). The map combines OSE driller depths to water at completion (1940s to now), Data Integration Engine wells reduced to one mean each, and springs at 0 ft, with IDW in dense areas and kriging elsewhere, so it is the regional, mostly shallow water table and fits the 1960–1995 levels best. It does not tell perched zones from main aquifers. Across the state the median well is 3 ft below it and half lie between 39 ft below and 27 ft above; wells deeper than 1,200 ft are more than 100 ft below it 41% of the time (wells shallower than 100 ft: 5%). The filter keeps wells on the water table (within ±25, 50, 100 or 200 ft), off it, above it or below it; wells without a land elevation or readings are left out of all four. The map's companion depth-to-water contours are not used: they run 15–25 ft deeper than measured and stop at 750 ft.</li>
-        <li><b>Drought and pumping under the composite</b> (Composite view): two strips on the composite's years. <b>Drought</b>: the U.S. Drought Monitor's weekly maps since 2000, averaged over each plotted year or step (and season), as the share of the area in each category from abnormally dry (yellow) to exceptional (dark red); the area is the selected county, HUC-8 or HUC-10, otherwise the HUC-10s holding the composite's wells weighted by their number of wells. <b>Pumping</b>: groundwater pumping read from OSE diversion meters (the NMWRRS meter reports, harvested statewide), summed over the metered wells inside the selection (or within 5 km of the composite's wells), stacked by use, with the number of meters reporting. Only metered wells count, and fewer than half of New Mexico's withdrawals are metered, so these are floors, and a rise can come from more meters. A meter year is left out when it is negative, flagged by the harvest (spike, rollover, implausible rate, negative year or correction, YTD mismatch), over 25,000 acre-feet, over 3 times the well's permitted diversion, or far above its own usual year (over 3 times its median and 2,000 acre-feet, or 10 times its median). When a large user's meters stop reporting, the total drops with them: Albuquerque's water utility meters, for example, are not in the meter reports after 2015, so watch the dashed meters-reporting line. The area report's summary also counts the <b>public water systems</b> drawing groundwater from wells in the area and the people they serve (NMED Drinking Water Bureau). <b>NMED static water levels</b> (Map, layer list; well details; area summary): the static water level the NMED Drinking Water Bureau recorded at 1,505 public-supply wells, one reading each (mostly 2000–2026), coloured by depth to water. A reading is shown faded and left out of the summary when its date is missing or in the future, or when it is deeper than the recorded well depth. When an API well is within 10 m of one, its details show it. Single readings at pumped supply wells: they show depth to water where monitoring wells are sparse, not trends, and they never enter a composite. Rebuilt with tools/build-context-data.py.</li>
+        <li><b>Drought and pumping under the composite</b> (Composite view): two strips on the composite's years. <b>Drought</b>: the U.S. Drought Monitor's weekly maps since 2000, averaged over each plotted year or step (and season), as the share of the area in each category from abnormally dry (yellow) to exceptional (dark red); the area is the selected county, HUC-8 or HUC-10, otherwise the HUC-10s holding the composite's wells weighted by their number of wells. <b>Pumping</b>: groundwater pumping read from OSE diversion meters (the NMWRRS meter reports, harvested statewide), summed over the metered wells inside the selection (or within 5 km of the composite's wells), stacked by use, with the number of meters reporting. Only metered wells count, and fewer than half of New Mexico's withdrawals are metered, so these are floors, and a rise can come from more meters. Each year is the well's meter readings summed, less the readings the harvest flags as bad for totals (spike, rollover spike, implausible rate, negative correction), the same cleaning every NM water app uses; the year is kept. A year is left out when the total is still negative, over 25,000 acre-feet, or far above that well's own usual year (over 3 times its median and 2,000 acre-feet, or over 10 times its median and 50 acre-feet). When a large user's meters stop reporting, the total drops with them: Albuquerque's water utility meters, for example, are not in the meter reports after 2015, so watch the dashed meters-reporting line. The area report's summary also counts the <b>public water systems</b> drawing groundwater from wells in the area and the people they serve (NMED Drinking Water Bureau). <b>NMED static water levels</b> (Map, layer list; well details; area summary): the static water level the NMED Drinking Water Bureau recorded at 1,505 public-supply wells, one reading each (mostly 2000–2026), coloured by depth to water. A reading is shown faded and left out of the summary when its date is missing or in the future, or when it is deeper than the recorded well depth. When an API well is within 10 m of one, its details show it. Single readings at pumped supply wells: they show depth to water where monitoring wells are sparse, not trends, and they never enter a composite. Rebuilt with tools/build-context-data.py.</li>
         <li><b>Published numbers for this area</b> (under the chart, open unless you close it, when they apply): one card per report that covers the selected wells, with the published number, this tool's value where it can be worked out the same way and the difference, what the report itself says about the area, its method and settings (specific yield, correlation length, screening), a small chart (Myers's 5-year bins recomputed, Rinehart's storage by decade), this composite by decade for storage reports, and a link to the report. Myers (2022) table 15 (5-year-bin changes 1980–2019 per aquifer group) and Technical Report 34 (1965–66 change per monitoring area) are recomputed on the reports' own wells with their own procedures; Rinehart et al. (2016) table 2 (storage change per HUC-8 since the 1950s), Rinehart and Mamer (2017) (Quay–Roosevelt–Curry, Lea County, Roswell Artesian Basin) and McGuire (2017) (NM High Plains aquifer, about 1950 to 2015) are shown as context, because storage volumes and whole-aquifer averages are not the same quantity as the composite line. An entry appears when at least a quarter of the selected wells (and at least 3) are among the report's wells or in its area. Not yet included: Wilkins and Garcia (1995, USGS OFR 95-434: 5-year changes 1984–93 for about 36 monitoring areas; its scanned tables need matching well by well, as was done for Technical Report 34) and Rawling (2021, NMBGMR OFR-616; the NMBGMR site blocks automated downloads).</li>
         <li><b>Area summary</b> (in the area report): one paragraph built from the selection's own data, each statement with its source: the composite change and trend (Helsel et al. 2020), how many wells carry the first and last years and how many were measured in the last 5 years (Taylor &amp; Alley 2001), the share of wells with 5 m or less of water above the bottom (Jasechko &amp; Perrone 2021), NMBGMR dissolved solids, stable isotopes and ¹⁴C ages of wells inside the area, and the published numbers above. It does not use the mapped water table.</li>
         <li><b>Reading this</b> (in each well's details): short interpretation notes built from that well's own data, each with its source: too few readings or no recent reading (Taylor &amp; Alley 2001); many pumping-affected readings (Cunningham &amp; Schalk 2011); little water above the well bottom, within 5 m, and a straight-line projection of when the trend would reach the bottom (Jasechko &amp; Perrone 2021); long or multiple screens averaging several layers, or an unknown screen (Reilly &amp; Gibs 1993); disagreeing well depths; the dissolved-solids class (USGS); an ion balance beyond ±5% (Hem 1985); deuterium excess against the global meteoric water line (Craig 1961; Clark &amp; Fritz 1997; Eastoe &amp; Wright 2019); and the ¹⁴C apparent age being uncorrected (Plummer &amp; Glynn 2013). The mapped water table is never used for these notes.</li>
@@ -1673,7 +1677,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
       </ul>
 
       <h3 id="h-export">Exports</h3>
-      <p>Composite CSV (year, median, mean, band, wells per year, method; optionally per-well columns), per-well statistics CSV (years, span, Theil–Sen, Mann–Kendall p, spike years dropped, cluster, site and 3DEP elevations, elevation check), raw readings CSV, the flagged-readings table, and a PNG of the chart with the method in its title block.</p>
+      <p>Composite CSV (year, median, mean, band, wells per year, method; optionally per-well columns; a last column says which way is positive, because the values are the chart's), per-well statistics CSV (years, span, Theil–Sen, Mann–Kendall p, spike years dropped, cluster, site and 3DEP elevations, elevation check), raw readings CSV, the flagged-readings table, and a PNG of the chart with the method in its title block.</p>
 
       <h3 id="h-wateruse">Water use and the assumptions</h3>
       <p>Water levels in New Mexico are driven mostly by pumping. Each assumption the composite makes, and how water use can break it:</p>
@@ -1690,7 +1694,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <li>Matched wells removes each well's own level (case A) but not differences in how places behave (case B). Watch for the composition warning and compare with Area units.</li>
         <li>Mixing aquifers (for example shallow and artesian aquifers in the Roswell basin) blends different behaviour. Filter by aquifer or depth, or use hydrograph clusters.</li>
         <li>Thresholds (65 ft/yr, 5 years over 8, 5 wells per year, 60% coverage) are literature starting values (Jasechko et al., 2024; Bloomfield and Marchant, 2013; Bloomfield et al., 2015), not validated for New Mexico.</li>
-        <li>Mann–Kendall p-values ignore autocorrelation.</li>
+        <li>Mann–Kendall p-values are corrected for neighbouring years being alike only from 8 years of data, from the residuals around a straight line; this is conservative for curved trends and still approximate for short or gappy records.</li>
         <li>Water use drives most of the changes the composite shows and also breaks several of its assumptions; see <a href="#h-wateruse">Water use and the assumptions</a>. In irrigated or heavily pumped areas, prefer the Winter season.</li>
       </ul>
 
@@ -3324,7 +3328,8 @@ const state = {
     dtwMin:null, dtwMax:null,
     yearMin:null, yearMax:null, minYears:null
   },
-  areaSelection:null,     // {type:'polygon'|'county'|'huc'|'upload', rings:[[[lng,lat],...], ...], label:string}
+  areaSelection:null,     // {type:'polygon'|'county'|'huc'|'upload'|'multi', polygons:[...], label:string, parts:[...] (multi)}
+  areaMulti:false,        // "Select several areas": each pick is added to the selection
   clickSelectedSites: new Set(), // manually clicked-on wells (union with area selection)
   qualifyingSites: new Set(),    // wells actually contributing to the current composite hydrograph (after exclusions)
   algoQualifyingSites: new Set(), // wells the schedule algorithm would include, before manual exclusions
@@ -3906,7 +3911,8 @@ function syncFilterListsToSelection(inArea, hasSel){
       row.classList.toggle('absent', hasSel && n === 0);
       cb.checked = hasSel ? n > 0 : true;
       // picking ONE aquifer extent ticks only that extent (overlapping neighbours stay listed with counts, but unticked)
-      if(L.key==='aquiferExt' && state.areaSelection && state.areaSelection.exactIdx != null) cb.checked = (idx === state.areaSelection.exactIdx);
+      { const ps = areaPartsOf(state.areaSelection);
+        if(L.key==='aquiferExt' && ps.length && ps.every(q => q.exactIdx != null)) cb.checked = ps.some(q => q.exactIdx === idx); }
       if(cb.checked) keep.add(idx);
     });
     state.filters[L.key] = keep;
@@ -4090,10 +4096,54 @@ function extractPolygonsFromGeoJSON(gj){
   return out;
 }
 
-function setAreaSelection(sel){
+// ---- several areas at once ----------------------------------------------------------------------------------------------------------
+// With "Select several areas" on, every pick (a list, a map click, a drawn or uploaded shape) is added to the selection and the wells are
+// those inside any picked area. One picked area is an ordinary selection (type, id and aquifer containment kept); two or more make a
+// {type:'multi', parts:[...]} selection that carries the union of the polygons. Removing a chip goes back down.
+const AREA_PLURAL = {county:'Counties', huc:'HUC-8s', huc10:'HUC-10s', huc12:'HUC-12s', ose:'OSE basins', aquiferExtent:'Aquifer extents', studyarea:'Study areas', gwfs:'GWFS regions', gwfssub:'GWFS sub-regions', polygon:'Drawn areas', upload:'Uploaded areas'};
+const areaPartName = p => String(p.label || '').replace(/^[^:]*:\s*/, '');
+const areaPartKey = p => (p.type || '') + '|' + (p.label || '');
+const areaPartsOf = sel => !sel ? [] : (sel.type === 'multi' ? sel.parts : [sel]);
+function areaCombine(parts){
+  if(parts.length === 1) return parts[0];
+  const by = new Map(); parts.forEach(p => { if(!by.has(p.type)) by.set(p.type, []); by.get(p.type).push(areaPartName(p)); });
+  let room = 14;   // names written into the label; the rest are counted
+  const label = [...by.entries()].map(([t, names]) => { const take = names.slice(0, Math.max(1, room)); room -= take.length; return (AREA_PLURAL[t] || t) + ': ' + take.join(', ') + (take.length < names.length ? ' +' + (names.length - take.length) + ' more' : ''); }).join('; ');
+  return {type: 'multi', parts, polygons: parts.flatMap(p => p.polygons), label: parts.length + ' areas: ' + label, key: parts.map(areaPartKey).join('~')};
+}
+// is this well inside the selection?
+function areaSelHas(rec, sel){
+  if(sel.type === 'multi'){
+    if(!sel._m) sel._m = {ex: sel.parts.filter(p => p.exactIdx != null).map(p => p.exactIdx), poly: sel.parts.filter(p => p.exactIdx == null).flatMap(p => p.polygons)};
+    return sel._m.ex.some(i => rec[15].includes(i)) || (sel._m.poly.length > 0 && pointInPolygons(rec[1], rec[2], sel._m.poly));
+  }
+  return sel.exactIdx != null ? rec[15].includes(sel.exactIdx) : pointInPolygons(rec[1], rec[2], sel.polygons);   // precomputed containment for aquifer extents is more precise than the simplified display boundary
+}
+function areaChipsRender(){
+  const box = document.getElementById('area-chips'); if(!box) return;
+  const parts = areaPartsOf(state.areaSelection);
+  box.style.display = parts.length && (state.areaMulti || parts.length > 1) ? 'flex' : 'none';
+  box.innerHTML = parts.map((p, i) => `<span class="chip"><span>${escHtml(p.label)}</span><button type="button" data-i="${i}" title="Remove this area" aria-label="Remove ${escHtml(p.label)}">✕</button></span>`).join('');
+}
+function areaClearOnly(){   // drops the picked areas and nothing else (filters and settings stay)
+  state.areaSelection = null; state.excludedSites.clear(); areaLayer.clearLayers();
+  document.querySelectorAll('.pickitem.sel').forEach(el => el.classList.remove('sel'));
+  ['county-select', 'huc-select', 'ose-select', 'aquext-select', 'studyarea-select', 'gwfs-select'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
+  areaChipsRender(); recomputeActiveSet();
+}
+function setAreaSelection(sel, opts){
+  opts = opts || {};
+  let adding = false;
+  if(state.areaMulti && sel.type !== 'multi' && !opts.replace){
+    const have = areaPartsOf(state.areaSelection);
+    if(have.length){ adding = true; sel = have.some(p => areaPartKey(p) === areaPartKey(sel)) ? state.areaSelection : areaCombine(have.concat([sel])); }
+  }
   state.areaSelection = sel;
-  state.clickSelectedSites.clear(); // starting a fresh area selection shouldn't drag along old individually-clicked wells
-  state.excludedSites.clear(); // manual exclusions only persist until a new area selection is made
+  if(!adding && !opts.keep){
+    state.clickSelectedSites.clear(); // starting a fresh area selection shouldn't drag along old individually-clicked wells
+    state.excludedSites.clear(); // manual exclusions only persist until a new area selection is made
+  }
+  areaChipsRender();
   areaLayer.clearLayers();
   const gjPolys = sel.polygons.map(rings => ({type:'Polygon', coordinates:rings}));
   gjPolys.forEach(g=>{
@@ -4110,6 +4160,12 @@ function fitAreaBounds(){
   }catch(e){}
 }
 document.getElementById('btn-clear-selection').addEventListener('click', ()=>resetEverything(false));
+document.getElementById('area-multi').addEventListener('change', e => { state.areaMulti = e.target.checked; areaChipsRender(); });
+document.getElementById('area-chips').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if(!b) return;
+  const rest = areaPartsOf(state.areaSelection).filter((_, i) => i !== +b.dataset.i);
+  if(!rest.length) areaClearOnly(); else setAreaSelection(areaCombine(rest), {replace: true, keep: true});
+});
 document.getElementById('btn-reset-settings').addEventListener('click', ()=>resetEverything(true));
 
 function resetEverything(keepArea){
@@ -4118,7 +4174,7 @@ function resetEverything(keepArea){
   state.excludedSites.clear();
   state.chartHighlightSite = null;
   if(!keepArea){
-    state.areaSelection = null;
+    state.areaSelection = null; areaChipsRender();
     state.clickSelectedSites.clear();
     areaLayer.clearLayers();
     document.querySelectorAll('.pickitem.sel').forEach(el=>el.classList.remove('sel'));
@@ -4207,16 +4263,14 @@ function recomputeActiveSet(){
     inArea = new Uint8Array(NSITES);
     for(let s=0; s<NSITES; s++){
       if(!sel){ inArea[s] = hasSel ? 0 : 1; continue; }
-      const rec = SITES[s];
-      if(sel.exactIdx != null) inArea[s] = rec[15].includes(sel.exactIdx) ? 1 : 0; // precomputed containment, more precise than a runtime test against the simplified display boundary
-      else inArea[s] = pointInPolygons(rec[1], rec[2], sel.polygons) ? 1 : 0;
+      inArea[s] = areaSelHas(SITES[s], sel) ? 1 : 0;
     }
     state._inAreaFor = sel; state._inAreaBase = Uint8Array.from(inArea);
   }
 
   state.clickSelectedSites.forEach(s=>{ inArea[s] = 1; });
   // 2. when the selection itself changed, re-tick every filter list to just what exists in it
-  const sig = (sel ? (sel.type||'')+'|'+(sel.label||'') : '') + '#' + [...state.clickSelectedSites].join(',');
+  const sig = (sel ? (sel.type||'')+'|'+(sel.key||sel.label||'') : '') + '#' + [...state.clickSelectedSites].join(',');
   if(sig !== state._selSig){ state._selSig = sig; syncFilterListsToSelection(inArea, hasSel); }
   // 3. apply the filters
   for(let s=0; s<NSITES; s++){
@@ -4891,6 +4945,9 @@ function otLastCompleteYear(){
   return Math.floor((lastFull - em) / 12) - ey;
 }
 function otUnits(){ return otFeet(state.otp.method) ? 'ft' : 'SD'; }
+// Numbers written next to the chart (tiles, notes, report) follow the shared rule, + = water level rising. The chart itself keeps its axis units
+// (depth to water: + = deeper, drawn downward), so a composite change or rate is flipped here when the chart shows depth in feet.
+function hxRise(v){ return (v == null || !isFinite(v)) ? v : ((otFeet(state.otp.method) && state.valueMode === 'depth') ? -v + 0 : v); }
 function candidatePoolForSchedule(){
   return Array.from(state.activeSet || []).filter(s => (siteMonthMap.get(s) || []).length);
 }
@@ -5824,12 +5881,12 @@ function updateExplainPanel(result, set, allExcluded){
       const drawn = medianSeries.filter(v=>v!=null).length;
       parts.push(`${qualifying.length.toLocaleString()} of the ${poolSize.toLocaleString()} selected well(s) pass the record rules (${result.tooShort.toLocaleString()} too short); ${drawn} year(s) from ${labels[0]} to ${labels[labels.length-1]} have at least ${o.minN} wells` + (drawn < labels.length ? `, and ${labels.length - drawn} year(s) in between are left empty` : '') + `. The bars show how many wells are in each year; years with fewer than ${OT_THIN} wells have hollow markers and deserve caution.`);
       if(result.unfinished) parts.push(`${state.waterYear ? 'Water year' : 'Year'} ${result.unfinished.years.join(', ')} is not finished (the newest reading is dated ${result.unfinished.newest}), so it is not plotted; ${result.unfinished.wells.toLocaleString()} wells already have a reading in it.`);
-      if(result.seasonCheck && result.seasonCheck.warn){ const x = result.seasonCheck.show; parts.push(`The same ${result.seasonCheck.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${x.winter >= 0 ? '+' : ''}${x.winter.toFixed(1)} ft from ${x.from} to ${x.to}, against ${x.all >= 0 ? '+' : ''}${x.all.toFixed(1)} ft for the all-year line, so the season matters here.`); }
+      if(result.seasonCheck && result.seasonCheck.warn){ const x = result.seasonCheck.show; parts.push(`The same ${result.seasonCheck.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${hxFmt(hxRise(x.winter), 1, true)} ft from ${x.from} to ${x.to}, against ${hxFmt(hxRise(x.all), 1, true)} ft for the all-year line (+ = rising), so the season matters here.`); }
       if(result.lag) parts.push(`The last plotted year (${result.lag.year}) rests on ${result.lag.n.toLocaleString()} wells against a typical ${result.lag.typical.toLocaleString()} in the years before it: agencies report with a delay, so it may change as more readings arrive.`);
       if(result.spikeDropped) parts.push(`${result.spikeDropped} annual value(s) were dropped by the spike filter.`);
       if(despikeRemoved > 0) parts.push(`${despikeRemoved} likely bad reading(s) were excluded as data-entry errors.`);
       const u = otUnits();
-      if(result.compTrend) parts.push(`Trend of the composite median: ${result.compTrend.slope>=0?'+':''}${result.compTrend.slope.toFixed(3)} ${u}/yr (Theil–Sen; Mann–Kendall p = ${result.compTrend.p.toFixed(3)}, optimistic because annual values are autocorrelated)` + (o.method === 'chain' ? (state.valueMode === 'depth' ? ` — positive means depth to water is increasing (water table falling).` : ` — positive means the water surface is rising.`) : ` — positive means water levels are rising.`));
+      if(result.compTrend){ const rs = hxRise(result.compTrend.slope); parts.push(`Trend of the composite median: ${hxFmt(rs, 3, true)} ${u}/yr, positive = water level rising (Theil–Sen; Mann–Kendall p = ${result.compTrend.p.toFixed(3)}, corrected for neighbouring years being alike when there are 8 or more years).`); }
       const ss = result.slopeStats;
       if(ss) parts.push(`Per well: median Theil–Sen slope ${ss.median>=0?'+':''}${ss.median.toFixed(2)} ft/yr of water level (95% CI ${ss.ci[0].toFixed(2)} to ${ss.ci[1].toFixed(2)}; negative = falling), ${Math.round(100*ss.falling/ss.n)}% of wells falling, ${ss.sig} with a significant trend (p < 0.05).`);
       if(result.band){
@@ -6084,7 +6141,7 @@ function wvTrendUp(s){   // ft/yr, + = water level rising (siteTrend is + = decl
 function wvSetStatLabels(view){
   const cells = [...document.querySelectorAll('#drawer-controls .stat-grid .cell .l')];
   if(!wvStatLabels) wvStatLabels = cells.map(c => c.textContent);
-  const t = view === 'wells' ? ['wells plotted', WV_STEP[wv.stepUsed || wv.step].noun, 'years covered', 'median well trend / yr'] : wvStatLabels;
+  const t = view === 'wells' ? ['wells plotted', WV_STEP[wv.stepUsed || wv.step].noun, 'years covered', 'median well trend / yr (+ = rising)'] : wvStatLabels;
   cells.forEach((c, i) => { c.textContent = t[i]; });
 }
 function wvColorOf(w, i){
@@ -6676,9 +6733,12 @@ function hxuState(){
   const P = [], left = [];
   const sel = state.areaSelection;
   if(sel){
-    if(HXU_SELECTS[sel.type]) P.push(['a', HXU_SELECTS[sel.type].replace('-select', '') + '|' + String(sel.label || '').replace(/^[^:]*:\s*/, '')]);
-    else if(sel.type === 'polygon' && sel.polygons[0] && sel.polygons[0][0].length <= 300) P.push(['poly', sel.polygons[0][0].map(c => (+c[0]).toFixed(4) + ',' + (+c[1]).toFixed(4)).join(';')]);
-    else left.push(sel.type === 'upload' ? 'the uploaded area' : 'the ' + sel.type + ' area');
+    const parts = areaPartsOf(sel), named = parts.filter(p => HXU_SELECTS[p.type]);
+    if(named.length) P.push(['a', named.map(p => HXU_SELECTS[p.type].replace('-select', '') + '|' + areaPartName(p)).join(';;')]);   // several areas: joined with ;;
+    parts.filter(p => !HXU_SELECTS[p.type]).forEach(p => {
+      if(p.type === 'polygon' && parts.length === 1 && p.polygons[0] && p.polygons[0][0].length <= 300) P.push(['poly', p.polygons[0][0].map(c => (+c[0]).toFixed(4) + ',' + (+c[1]).toFixed(4)).join(';')]);
+      else left.push(p.type === 'upload' ? 'the uploaded area' : p.type === 'polygon' ? 'the drawn area' : 'the ' + p.type + ' area');
+    });
   }
   if(state.clickSelectedSites.size){
     if(state.clickSelectedSites.size <= HXU_MAX_WELLS) P.push(['w', [...state.clickSelectedSites].map(s => rawWellKey(s).replace('\u0001', '~')).join(',')]);
@@ -6747,14 +6807,19 @@ async function hxRestoreFromUrl(){
     }
     // selection
     if(q.a){
-      const [key, name] = [q.a.slice(0, q.a.indexOf('|')), q.a.slice(q.a.indexOf('|') + 1)];
+      const entries = q.a.split(';;');
+      if(entries.length > 1){ state.areaMulti = true; const mc = document.getElementById('area-multi'); if(mc) mc.checked = true; }
+      for(const ent of entries){
+      const before = state.areaSelection;
+      const [key, name] = [ent.slice(0, ent.indexOf('|')), ent.slice(ent.indexOf('|') + 1)];
       const el = document.getElementById(key + '-select'); const want = name.trim().toLowerCase();
       if(key === 'gwfssub'){ const j = GWFS.subs.findIndex(x => x.name.toLowerCase() === want); if(j >= 0) gwfsFillSubs(GWFS.regions.findIndex(r => r.name === GWFS.subs[j].region)); }
       const find = () => el && ([...el.options].find(o => o.value && o.textContent.trim().toLowerCase() === want) || [...el.options].find(o => o.value && o.textContent.trim().toLowerCase().includes(want)));
       let opt = find();
       for(let i = 0; i < 75 && !opt; i++){ await new Promise(r => setTimeout(r, 200)); opt = find(); }   // the lists fill in as the boundary files arrive
       if(opt){ el.value = opt.value; el.dispatchEvent(new Event('change'));
-        for(let i = 0; i < 100 && !state.areaSelection; i++) await new Promise(r => setTimeout(r, 200)); }
+        for(let i = 0; i < 100 && state.areaSelection === before; i++) await new Promise(r => setTimeout(r, 200)); }
+      }
     } else if(q.poly){
       const ring = q.poly.split(';').map(p => p.split(',').map(Number)).filter(p => p.length === 2 && isFinite(p[0]) && isFinite(p[1]));
       if(ring.length >= 3){ if(ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push(ring[0]); setAreaSelection({type: 'polygon', polygons: [[ring]], label: `Drawn polygon (${ring.length - 1} pts)`}); }
@@ -7179,7 +7244,7 @@ async function ocoReadingsFor(sites){
 function ocoMedOff(){ const o = (oco.offsets || []).slice().sort((a,b)=>a-b); return o.length ? o[o.length >> 1].toFixed(2) : 'n/a'; }
 function ocoMaybe(){
   if(!ocoOn() || !oco.ids.size || oco.busy) return;
-  const sel = state.areaSelection, key = (sel ? sel.label : '') + '|' + state.clickSelectedSites.size;
+  const sel = state.areaSelection, key = (sel ? (sel.key || sel.label) : '') + '|' + state.clickSelectedSites.size;
   if(!sel && !state.clickSelectedSites.size) return;
   if(key === oco.lastKey) return; oco.lastKey = key;
   const sites = [...state.activeSet];
@@ -7197,8 +7262,8 @@ function renderCompBanner(result){
     html += `<div><b>Caution:</b> around ${S.from}–${S.to} the wells measured sit in a different part of the area and behave differently from the rest (often because pumping differs between the two), so the line there follows those wells rather than the whole area (details under the chart). ` +
       (o.method !== 'units' ? '<a id="cb-units" style="cursor:pointer; color:var(--accent);">Switch to Area units</a> · ' : 'Area units is on. ') +
       (o.fixed ? `Fixed well set is on (${o.fixed}%).` : '<a id="cb-fixed" style="cursor:pointer; color:var(--accent);">Compare with a fixed well set (70%)</a>') + '</div>'; }
-  if(H){ const x = H.show, dep = state.valueMode !== 'elevation', f = v => (v >= 0 ? '+' : '') + v.toFixed(1);
-    html += `<div${cw ? ' style="margin-top:4px;"' : ''}><b>Caution:</b> the same ${H.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${f(x.winter)} ft from ${x.from} to ${x.to}, against ${f(x.all)} ft for the all-year line${dep ? ' (+ = deeper)' : ''}: the season matters here (often summer pumping), so the all-year line is partly a seasonal effect. ` +
+  if(H){ const x = H.show, f = v => hxFmt(hxRise(v), 1, true);
+    html += `<div${cw ? ' style="margin-top:4px;"' : ''}><b>Caution:</b> the same ${H.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${f(x.winter)} ft from ${x.from} to ${x.to}, against ${f(x.all)} ft for the all-year line (+ = rising): the season matters here (often summer pumping), so the all-year line is partly a seasonal effect. ` +
       '<a id="cb-winter" style="cursor:pointer; color:var(--accent);">Use winter readings only (Nov–Feb)</a></div>'; }
   el.style.display = 'block'; el.innerHTML = html;
   const u = document.getElementById('cb-units'); if(u) u.onclick = () => { state.otp.method = 'units'; syncOtUi(); renderChart(); };
@@ -7591,24 +7656,25 @@ function renderChart(){
   const dec = units === 'SD' ? 2 : 1;
   const fmtChg = (a,b)=>{
     if(a==null||b==null) return '–';
-    const d = b-a;
+    const d = hxRise(b-a);   // + = water level rising, whatever the chart axis shows
     return (d>=0?'+':'')+d.toFixed(dec)+' '+units;
   };
   const firstLast = arr=>[arr.find(v=>v!=null), [...arr].reverse().find(v=>v!=null)];
   const tEl = document.getElementById('stat-meanchg'), mEl = document.getElementById('stat-medchg');
   const ct = result.compTrend;
-  tEl.textContent = ct ? (ct.slope>=0?'+':'') + ct.slope.toFixed(units === 'SD' ? 3 : 2) + ' ' + units : '–';
-  tEl.title = ct ? `Theil–Sen slope of the composite median of all qualifying wells over ${ct.n} years (Mann–Kendall p = ${ct.p.toFixed(3)})` : 'Needs 4+ plotted years';
+  { const rs = ct ? hxRise(ct.slope) : null;
+    tEl.textContent = ct ? (rs>=0?'+':'') + rs.toFixed(units === 'SD' ? 3 : 2) + ' ' + units : '–';
+    tEl.title = ct ? `Theil–Sen slope of the composite median of all qualifying wells over ${ct.n} years, + = water level rising (Mann–Kendall p = ${ct.p.toFixed(3)})` : 'Needs 4+ plotted years'; }
   if(groupsShown && window._lastGroups){
     mEl.textContent = window._lastGroups.map(gp=>{ const [f,l] = firstLast(gp.medianSeries); return gp.label.split(' (')[0]+' '+fmtChg(f,l); }).join(' · ');
-    mEl.title = 'Median change, first to last plotted year, per group';
+    mEl.title = 'Median change, first to last plotted year, per group (+ = water level rising)';
   } else if(compareOn && window._lastSeasonOverlays){
     mEl.textContent = window._lastSeasonOverlays.map(ov=>{ const [f,l] = firstLast(ov.medianSeries); return ov.label.slice(0,3)+' '+fmtChg(f,l); }).join(' · ');
-    mEl.title = 'Median change, first to last plotted year, per season';
+    mEl.title = 'Median change, first to last plotted year, per season (+ = water level rising)';
   } else {
     const [fi, li] = hxFirstLast(medianSeries, nSeries);
     mEl.textContent = fi >= 0 ? fmtChg(medianSeries[fi], medianSeries[li]) : '–';
-    mEl.title = fi >= 0 ? `Composite median in ${xvals[li]} minus ${xvals[fi]}: the first and last plotted years with at least ${OT_THIN} wells (all plotted years when fewer), so a thin year at either end does not set the number` : '';
+    mEl.title = fi >= 0 ? `Change of the composite median from ${xvals[fi]} to ${xvals[li]}, + = water level rising: the first and last plotted years with at least ${OT_THIN} wells (all plotted years when fewer), so a thin year at either end does not set the number` : '';
   }
 
   window._lastComposite = {labels, xvals, meanSeries, medianSeries, minSeries, maxSeries, nSeries, anchorSeries: result.anchorSeries, band: result.band, qualifying, poolSize, perWell, wells: result.wells, ids: qualifying.map(s=>SITES[s][0]), method: o.method, compTrend: result.compTrend, prov: null};
@@ -7710,15 +7776,17 @@ document.getElementById('btn-export-hydrograph').addEventListener('click', ()=>{
   const overlays = window._lastSeasonOverlays || window._lastGroups;
   const u = otFeet(c.method) ? 'ft' : 'sd';
   const f = v => v==null ? '' : v.toFixed(4);
+  // the values are the chart's values, so say which way is positive (depth: + = deeper water; elevation and the SD methods: + = more water)
+  const posMeans = !otFeet(c.method) ? 'wetter (up)' : (state.valueMode === 'depth' ? 'deeper water (depth to water)' : 'rising water level (elevation)');
   if(overlays && overlays.length){
     const header = ['year'];
     overlays.forEach(ov=>{ header.push(ov.label+'_median_'+u, ov.label+'_mean_'+u); });
-    header.push('method','n_wells_qualifying');
+    header.push('method','n_wells_qualifying','positive_means');
     const rows = [header];
     c.labels.forEach((label,i)=>{
       const row = [label];
       overlays.forEach(ov=>{ row.push(f(ov.medianSeries[i]), f(ov.meanSeries[i])); });
-      row.push(c.method, c.qualifying.length);
+      row.push(c.method, c.qualifying.length, posMeans);
       rows.push(row);
     });
     downloadCsv('nm_composite_hydrograph_groups.csv', rows);
@@ -7730,6 +7798,7 @@ document.getElementById('btn-export-hydrograph').addEventListener('click', ()=>{
     const CV = window._lastCoverage && window._lastCoverage.labels.join() === c.labels.join() ? window._lastCoverage : null; if(CV) header.push('area_measured_pct', 'huc10_measured', 'huc10_total');
     const includeWells = state.showSpaghetti && c.perWell && c.perWell.length;
     if(includeWells) c.perWell.forEach(pw => { const nm = nmbgmrIdOf(pw.site); header.push('well_'+SITES[pw.site][0] + ((nm && nm !== SITES[pw.site][0]) ? ' (NMBGMR '+nm+')' : '')); });
+    header.push('positive_means');
     const rows = [header];
     c.labels.forEach((label,i)=>{
       const row = [label, f(c.medianSeries[i]), f(c.meanSeries[i]), f(c.minSeries[i]), f(c.maxSeries[i]), c.nSeries[i], c.qualifying.length, c.method];
@@ -7738,6 +7807,7 @@ document.getElementById('btn-export-hydrograph').addEventListener('click', ()=>{
       if(c.method === 'chain') row.push(c.anchorSeries && c.anchorSeries[i] != null ? c.anchorSeries[i] : '');
       if(CV) row.push(CV.pct[i], CV.nu[i], CV.units);
       if(includeWells) c.perWell.forEach(pw => row.push(f(pw.values[i])));
+      row.push(posMeans);
       rows.push(row);
     });
     downloadCsv('nm_composite_hydrograph.csv', rows);
@@ -7891,7 +7961,7 @@ function singleWellGeoJSON(s, flag, method){
     properties:{...m,
       bad_reading_filter: !!flag, yearly_method: method||'weighted', n_months_with_data: d.rows.length, n_flagged: d.flagged,
       first_year: d.rows.length ? d.rows[0].year : null, last_year: d.rows.length ? d.rows[d.rows.length-1].year : null,
-      trend_ft_per_yr_depth: isNaN(siteTrend[s]) ? null : r2(siteTrend[s]),
+      trend_ft_per_yr_positive_is_rising: isNaN(siteTrend[s]) ? null : r2(-siteTrend[s] + 0),
       depth_units:'feet below land surface', elevation_units:'feet above datum of land-surface elevation',
       monthly_readings: d.rows.map(r=>({year:r.year, month:r.month, depth_to_water_ft:r2(r.depth), water_surface_elev_ft:r2(r.elev), n_readings:r.n, flagged:r.flagged})),
       yearly_values: d.yearly.map(y=>({year:y.year, depth_to_water_ft:r2(y.depth), water_surface_elev_ft:r2(y.elev), n_readings:y.n}))
@@ -8430,6 +8500,33 @@ function apiClassOf(spec, p){
   }
   const v = spec.val(p); return v == null || v === '' ? null : String(v);
 }
+// Rows of one API collection for the map layers, the filters and the well popups. The water-quality collections the Chemistry
+// Explorer corrects (nitrate as N, non-detects 0, water type and charge balance from same-date ions) come from its published file;
+// if that can't be read (once per visit), or does not cover the collection, the API's own rows are used with the nitrate fix.
+let wqCorrectedOk = null;   // null = not tried yet, true = loaded, false = could not be read
+async function wqCorrectedData(){
+  if(wqCorrectedOk === false) return null;
+  try{ const d = await NMW.loadCorrectedWQ(); wqCorrectedOk = true; return d; }
+  catch(e){ wqCorrectedOk = false; console.warn('corrected chemistry', e); return null; }
+}
+async function wqFeatures(coll, props){
+  if(NMW.WQ_CORRECTED_COLLECTIONS.includes(coll)){
+    const f = NMW.correctedFeatures(await wqCorrectedData(), coll);
+    if(f) return f;
+  }
+  const {features} = await apiFeatures(coll, {properties: props});
+  return features.map(f => ({properties: NMW.fixApiProperties(coll, f.properties || {})}));
+}
+const wqRowMaps = new Map();   // collection -> Map('source|id' -> row), from the corrected file
+async function wqRowFor(coll, source, id){   // the corrected row; undefined = no row for this well; null = no corrected file for this collection
+  if(!NMW.WQ_CORRECTED_COLLECTIONS.includes(coll)) return null;
+  if(!wqRowMaps.has(coll)){
+    const f = NMW.correctedFeatures(await wqCorrectedData(), coll);
+    wqRowMaps.set(coll, f ? new Map(f.map(x => [x.properties.source + '|' + x.properties.id, x.properties])) : null);
+  }
+  const m = wqRowMaps.get(coll); return m ? m.get(source + '|' + id) : null;
+}
+Object.assign(window.__hx || (window.__hx = {}), {wqFeatures, wqRowFor, wqOk: () => wqCorrectedOk, wqReset: () => { wqCorrectedOk = null; wqRowMaps.clear(); }});   // test hooks
 async function apiLoadLayer(id){
   const spec = apiLayerById(id); if(!spec) return null;
   const cached = apiState.layers[id];
@@ -8438,11 +8535,7 @@ async function apiLoadLayer(id){
   const promise = (async()=>{
     // the corrected chemistry published by the Chemistry Explorer (nitrate as N, non-detects 0, water type and charge balance
     // from same-date ions) replaces the API's own tables; if it can't be read, the API's rows with the nitrate fix
-    let features = null;
-    if(NMW.WQ_CORRECTED_COLLECTIONS.includes(spec.coll)){
-      try{ features = NMW.correctedFeatures(await NMW.loadCorrectedWQ(), spec.coll); }catch(e){ console.warn('corrected chemistry', e); }
-    }
-    if(!features) features = (await apiFeatures(spec.coll, {properties:'source,id,' + spec.props})).features.map(f => ({properties: NMW.fixApiProperties(spec.coll, f.properties || {})}));
+    const features = await wqFeatures(spec.coll, 'source,id,' + spec.props);
     const byIdx = new Map(), counts = new Map();
     for(const f of features){
       const p = f.properties, s = apiSiteIdx(p.source, p.id); if(s == null) continue;
@@ -8493,7 +8586,7 @@ async function apiSelectLayer(id){
 
 /* ---- D. Popup: live per-well attributes ---- */
 const POPUP_API = [
-  ['nm_waterlevel_trends',   (p,s)=>'API trend: <b>' + (p.trend_category || 'n/a') + '</b>' + (p.slope_per_year != null ? ' (' + (Math.round(-p.slope_per_year * 1000) / 1000) + ' ' + (p.slope_units || 'ft/yr') + ', + = rising' + (p.mk_p_value != null ? ', p ' + (p.mk_p_value < 0.001 ? '< 0.001' : '= ' + p.mk_p_value) : '') + (p.mk_tau != null ? ', tau ' + p.mk_tau : '') + (p.span_years != null ? ', ' + p.span_years + ' yr span' : '') + ')' : '') + (s != null && !isNaN(siteTrend[s]) ? ' · this tool: ' + (siteTrend[s] >= 0 ? '+' : '') + siteTrend[s].toFixed(2) + ' ft/yr' : '')],
+  ['nm_waterlevel_trends',   (p,s)=>'API trend: <b>' + (p.trend_category || 'n/a') + '</b>' + (p.slope_per_year != null ? ' (' + (Math.round(-p.slope_per_year * 1000) / 1000) + ' ' + (p.slope_units || 'ft/yr') + ', + = rising' + (p.mk_p_value != null ? ', p ' + (p.mk_p_value < 0.001 ? '< 0.001' : '= ' + p.mk_p_value) : '') + (p.mk_tau != null ? ', tau ' + p.mk_tau : '') + (p.span_years != null ? ', ' + p.span_years + ' yr span' : '') + ')' : '') + (s != null && !isNaN(siteTrend[s]) ? ' · this tool: ' + (siteTrend[s] <= 0 ? '+' : '') + (-siteTrend[s]).toFixed(2) + ' ft/yr, + = rising' : '')],
   ['nm_waterlevel_data_density', p=>p.observations_per_year != null ? 'Sampling: <b>' + Number(p.observations_per_year).toLocaleString() + ' readings/yr</b>' + (p.mean_interval_days != null ? ' (every ' + p.mean_interval_days + ' d on average)' : '') : null],
   ['nm_monitoring_recency',  p=>'Monitoring: <b>' + p.status + '</b>' + (p.days_since_last != null ? ' (' + Number(p.days_since_last).toLocaleString() + ' d since last reading)' : '')],
   ['nm_mcl_exceedance',      p=>'MCL: <b>' + (p.any_exceedance ? 'exceeds ' + (()=>{ try{ return JSON.parse(p.exceeded_analytes).join(', '); }catch(e){ return p.exceeded_analytes; } })() : 'none exceeded') + '</b>'],
@@ -8509,6 +8602,8 @@ async function apiLoadPopup(s){
     box.textContent = 'Loading live indicators…';
     const out = await Promise.all(POPUP_API.map(async([coll, fmt])=>{
       try{
+        const cr = await wqRowFor(coll, source, rec[0]);   // MCL exceedances and water type: the corrected chemistry when it can be read
+        if(cr !== null) return cr ? fmt(cr, s) : null;
         const j = await apiJson('/collections/'+coll+'/items', {f:'json', limit:1, skipGeometry:'true', source, id:rec[0]});
         const f = j.features && j.features[0]; if(!f) return null;
         return fmt(f.properties, s);
@@ -8517,7 +8612,7 @@ async function apiLoadPopup(s){
     cached = out.filter(Boolean); apiState.popup.set(s, cached);
   }
   const b2 = document.getElementById('pop-api-' + s); if(!b2) return;
-  b2.innerHTML = cached.length ? '<div style="font-size:11px; color:var(--muted); margin-top:6px; border-top:1px solid var(--border); padding-top:4px;">Live from NM Unified Water Data API</div>' + cached.map(t=>'<div class="kv" style="display:block;">' + t + '</div>').join('') : '<div style="font-size:11px; color:var(--muted); margin-top:6px;">No live indicators for this well in the API.</div>';
+  b2.innerHTML = cached.length ? '<div style="font-size:11px; color:var(--muted); margin-top:6px; border-top:1px solid var(--border); padding-top:4px;">Live from NM Unified Water Data API' + (wqCorrectedOk ? '; MCL exceedances and water type corrected by the NM Water Chemistry Explorer' : '') + '</div>' + cached.map(t=>'<div class="kv" style="display:block;">' + t + '</div>').join('') : '<div style="font-size:11px; color:var(--muted); margin-top:6px;">No live indicators for this well in the API.</div>';
 }
 
 /* ---- E. Raw data download, straight from the API ---- */
@@ -8707,7 +8802,7 @@ function resetReadQ(apply){
 (()=>{
   const fc = BOOT.info.flagCounts, pct = n => fc.total ? (100*n/fc.total).toFixed(1) + '%' : '0%';
   const el = document.getElementById('rq-hint');
-  if(el && fc) el.textContent = 'Of ' + fc.total.toLocaleString() + ' readings: ' + pct(fc.static) + ' marked static, ' + pct(fc.disturbed) + ' pumping/affected, ' + pct(fc.approved) + ' approved (' + pct(fc.provisional) + ' provisional), ' + pct(fc.manual) + ' manual, ' + pct(fc.logger) + ' continuous logger. Only some agencies (mainly USGS) supply qualifiers and approval status, so "static only" and "approved only" drop everyone else’s readings.';
+  if(el && fc) el.textContent = 'Pumping / affected readings are left out unless you untick the first box. Of ' + fc.total.toLocaleString() + ' readings: ' + pct(fc.static) + ' marked static, ' + pct(fc.disturbed) + ' pumping/affected, ' + pct(fc.approved) + ' approved (' + pct(fc.provisional) + ' provisional), ' + pct(fc.manual) + ' manual, ' + pct(fc.logger) + ' continuous logger. Only some agencies (mainly USGS) supply qualifiers and approval status, so "static only" and "approved only" drop everyone else’s readings.';
 })();
 
 // ---- API statistics tables (loaded in the background after the page is up) ----
@@ -8728,7 +8823,7 @@ function ensureApiTables(){
   let done = 0;
   apiTablesPromise = apiPool(API_TABLES.map(([name, coll, props])=>async()=>{
     try{
-      const {features} = await apiFeatures(coll, {properties: props});
+      const features = NMW.WQ_CORRECTED_COLLECTIONS.includes(coll) ? await wqFeatures(coll, props) : (await apiFeatures(coll, {properties: props})).features;   // chemistry filters see the same corrected values as the layers
       const m = new Map();
       for(const f of features){ const p = f.properties || {}; const s = apiSiteIdx(p.source, p.id); if(s != null && !m.has(s)) m.set(s, p); }
       apiTables[name] = m;
@@ -9518,13 +9613,13 @@ function hxExtrasReset(){
 async function hxProjBuild(){
   const {P} = hxuState(), sel = state.areaSelection, f = state.filters;
   const names = (set, list) => set ? [...set].map(i => i === -1 ? null : list[i]) : null;
-  const linkable = sel && (HXU_SELECTS[sel.type] || (sel.type === 'polygon' && sel.polygons[0] && sel.polygons[0][0].length <= 300));
+  const savePart = (a, single) => ({type: a.type, label: a.label || '', exactIdx: a.exactIdx == null ? null : a.exactIdx, polygons: (HXU_SELECTS[a.type] || (single && a.type === 'polygon' && a.polygons[0] && a.polygons[0][0].length <= 300)) ? null : a.polygons});
   let readings = null; try{ const u = await idbGet('userReadings'); if(u && u.rows && u.rows.length) readings = {name: u.name || '', rows: u.rows}; }catch(e){}
   return {
     app: 'NM Hydrograph Explorer', kind: 'hydrograph-project', version: HX_PROJ_VER, saved: new Date().toISOString(),
     data: {maxDate: BOOT.info && BOOT.info.maxDate, readings: BOOT.raw ? BOOT.raw.n : null},
     screen: hxScreen || 'map', link: Object.fromEntries(P),
-    area: sel ? {type: sel.type, label: sel.label || '', exactIdx: sel.exactIdx == null ? null : sel.exactIdx, polygons: linkable ? null : sel.polygons} : null,
+    area: sel ? (sel.type === 'multi' ? {type: 'multi', label: sel.label, parts: sel.parts.map(a => savePart(a, false))} : savePart(sel, true)) : null,
     wells: [...state.clickSelectedSites].map(hxProjKey),
     excluded: [...state.excludedSites].map(hxProjKey),
     highlight: state.chartHighlightSite != null ? hxProjKey(state.chartHighlightSite) : null,
@@ -9602,7 +9697,11 @@ async function hxProjOpen(p){
   try{ setScreen(p.screen || 'charts'); }catch(e){}
   await hxRestoreFromUrl();
   // what the link could not carry
-  if(p.area && p.area.polygons && !state.areaSelection) setAreaSelection({type: p.area.type, label: p.area.label, polygons: p.area.polygons, exactIdx: p.area.exactIdx == null ? undefined : p.area.exactIdx});
+  if(p.area && p.area.type === 'multi' && Array.isArray(p.area.parts)){
+    state.areaMulti = true; { const mc = document.getElementById('area-multi'); if(mc) mc.checked = true; }
+    const have = new Set(areaPartsOf(state.areaSelection).map(areaPartKey));   // named areas came back with the link; shapes are added here
+    p.area.parts.forEach(q => { if(q.polygons && !have.has((q.type || '') + '|' + (q.label || ''))) setAreaSelection({type: q.type, label: q.label, polygons: q.polygons, exactIdx: q.exactIdx == null ? undefined : q.exactIdx}); });
+  } else if(p.area && p.area.polygons && !state.areaSelection) setAreaSelection({type: p.area.type, label: p.area.label, polygons: p.area.polygons, exactIdx: p.area.exactIdx == null ? undefined : p.area.exactIdx});
   const wells = (p.wells || []).map(k => hxuSite(k)).filter(s => s != null);
   (p.wells || []).forEach(k => { if(hxuSite(k) == null) missing.push(k); });
   if(wells.length > state.clickSelectedSites.size){ wells.forEach(s => state.clickSelectedSites.add(s)); recomputeActiveSet(); }
@@ -9696,8 +9795,8 @@ async function hxReportBuild(){
   const statRows = [['Wells in the composite', `${res.qualifying.length.toLocaleString()} of ${res.poolSize.toLocaleString()} selected` + (state.excludedSites.size ? ` (${state.excludedSites.size} left out by hand)` : '')],
     ['By source', [...bySrc.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')],
     ['Years plotted', `${med.filter(v => v != null).length} (${yrs[F0]}–${yrs[L0]})`],
-    ['Change, first to last year', `${yrs[F]} to ${yrs[Lx]}: median line ${hxFmt(med[Lx] - med[F], dec, true)} ${units}, mean line ${hxFmt(mean[Lx] - mean[F], dec, true)} ${units}` + (state.valueMode === 'depth' && units === 'ft' ? ' (+ = deeper water)' : '')],
-    ['Composite trend', ct ? `${hxFmt(ct.slope, units === 'SD' ? 3 : 2, true)} ${units}/yr (Theil–Sen; Mann–Kendall p = ${ct.p.toFixed(3)}, ${ct.n} years)` : '–'],
+    ['Change, first to last year', `${yrs[F]} to ${yrs[Lx]}: median line ${hxFmt(hxRise(med[Lx] - med[F]), dec, true)} ${units}, mean line ${hxFmt(hxRise(mean[Lx] - mean[F]), dec, true)} ${units} (+ = water level rising)`],
+    ['Composite trend', ct ? `${hxFmt(hxRise(ct.slope), units === 'SD' ? 3 : 2, true)} ${units}/yr, + = rising (Theil–Sen; Mann–Kendall p = ${ct.p.toFixed(3)}, ${ct.n} years)` : '–'],
     ['Per-well trends', ss ? `median ${hxFmt(ss.median, 2, true)} ft/yr (95% CI ${hxFmt(ss.ci[0], 2, true)} to ${hxFmt(ss.ci[1], 2, true)}); ${ss.falling} of ${ss.n} falling in water-level sense; ${ss.sig} with p < 0.05` : '–'],
     ['Uncertainty', res.band && res.band.B ? `95% bootstrap band of the median from ${res.band.B} resamples of ${res.band.groups} well groups` : 'band off']];
   if(state.showIqr && window._lastIqr){ const b = window._lastIqr; statRows.push(['Spread between wells', `middle half of the wells spans ${hxFmt(b.hi[Lx] - b.lo[Lx], dec)} ${units} in ${yrs[Lx]}`]); }
@@ -9716,7 +9815,7 @@ async function hxReportBuild(){
     <h2>Composite hydrograph</h2><img class="r-chart" src="${chartImg}" alt="composite chart">
     <h2>Statistics</h2>${tbl(statRows)}
     ${summHtml}${pubHtml}
-    <h2>How it was made</h2><p class="r-how">Each well gets one value per ${o.bin > 1 ? o.bin + '-year step (the median of its yearly values, each the median of its monthly values)' : 'year (the median of its monthly values)'}; values that jump more than the spike limit from both neighbours and likely data-entry errors are left out, and a well needs the record shown under Well rules. The wells are then fitted together so that each is compared only with itself: a robust two-way fit gives every well its own typical level and every ${o.bin > 1 ? 'step' : 'year'} one value, using all wells at once, so wells joining or leaving the record cannot move the line. The line is the change since the first plotted ${o.bin > 1 ? 'step' : 'year'}; ${o.bin > 1 ? 'steps' : 'years'} with fewer than ${o.minN} wells are left empty and nothing is interpolated. ${o.cellKm ? `Wells in the same ${o.cellKm} km cell share one vote each year. ` : ''}The shaded band is the 95% bootstrap range of the median, from resampling groups of nearby wells${state.showIqr ? '; the dotted band holds the middle half of the wells' : ''}. Trends are Theil–Sen slopes with Mann–Kendall tests (p values are optimistic because yearly values are autocorrelated).</p>
+    <h2>How it was made</h2><p class="r-how">Each well gets one value per ${o.bin > 1 ? o.bin + '-year step (the median of its yearly values, each the median of its monthly values)' : 'year (the median of its monthly values)'}; values that jump more than the spike limit from both neighbours and likely data-entry errors are left out, and a well needs the record shown under Well rules. The wells are then fitted together so that each is compared only with itself: a robust two-way fit gives every well its own typical level and every ${o.bin > 1 ? 'step' : 'year'} one value, using all wells at once, so wells joining or leaving the record cannot move the line. The line is the change since the first plotted ${o.bin > 1 ? 'step' : 'year'}; ${o.bin > 1 ? 'steps' : 'years'} with fewer than ${o.minN} wells are left empty and nothing is interpolated. ${o.cellKm ? `Wells in the same ${o.cellKm} km cell share one vote each year. ` : ''}The shaded band is the 95% bootstrap range of the median, from resampling groups of nearby wells${state.showIqr ? '; the dotted band holds the middle half of the wells' : ''}. Trends are Theil–Sen slopes with Mann–Kendall tests (p values are corrected for neighbouring years being alike when there are 8 or more years).</p>
     <div class="r-foot">Data: NM Unified Water Data API (NMBGMR, USGS, OSE and other agencies)${state.valueMode === 'elevation' ? '; elevations NAVD 88 (NGVD 29 converted with NOAA VERTCON) or USGS 3DEP' : ''}.${o.bin === 5 ? ' Five-year steps follow Myers (2022), USGS OFR 2022-1008.' : ''} NM Hydrograph Explorer, ${escHtml(location.href.split('#')[0])}</div>`;
   if(wasTheme === 'dark'){ applyTheme('dark'); renderChart(); }
   if(wasWells) setView('wells');
@@ -9907,7 +10006,7 @@ function hxAqUnitName(u){ if(!u || u === 'aq:none') return 'Outside the mapped a
 var hxAqArea = {key: null, map: null};
 function hxAqUnitAreas(maps){
   const sel = state.areaSelection, sites = maps.map(m => m._s).filter(s => s != null);
-  const key = (sel ? (sel.type || '') + '|' + (sel.label || '') : 'w:' + [...new Set(sites)].sort((a, b) => a - b).join(','));
+  const key = (sel ? (sel.type || '') + '|' + (sel.key || sel.label || '') : 'w:' + [...new Set(sites)].sort((a, b) => a - b).join(','));
   if(hxAqArea.key === key && hxAqArea.map) return hxAqArea.map;
   const out = new Map(), step = 0.02, cx = Math.cos(34.4 * Math.PI / 180), cellKm2 = (step * 111.32 * cx) * (step * 110.57);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -10635,7 +10734,7 @@ async function hxAreaSummary(res){
     const d = med[Lx] - med[F], rise = depth ? -d : d; num.change = {from: yrs[F], to: yrs[Lx], riseFt: Math.round(rise * 10) / 10};
     const ct = res.compTrend, ss = res.slopeStats;
     S.push(`From ${state.waterYear ? 'water year ' : ''}${yrs[F]} to ${yrs[Lx]} the composite of ${q.length.toLocaleString()} wells ${Math.abs(rise) < 0.5 ? 'stayed within half a foot of its starting level' : (rise < 0 ? 'fell' : 'rose') + ' ' + hxFmt(Math.abs(rise), 1) + ' ft'}` +
-      (ct ? `; its trend is ${hxFmt(Math.abs(ct.slope), 2)} ft/yr ${(depth ? ct.slope > 0 : ct.slope < 0) ? 'downward' : 'upward'} (Theil–Sen, Mann–Kendall p = ${ct.p.toFixed(3)}, optimistic because yearly values are autocorrelated)` : '') +
+      (ct ? `; its trend is ${hxFmt(Math.abs(ct.slope), 2)} ft/yr ${(depth ? ct.slope > 0 : ct.slope < 0) ? 'downward' : 'upward'} (Theil–Sen, Mann–Kendall p = ${ct.p.toFixed(3)}, corrected for neighbouring years being alike when there are 8 or more years)` : '') +
       (ss ? `, and ${ss.falling} of ${ss.n} wells have falling levels` : '') + '.');
     if(ct) num.trendFtYr = Math.round((depth ? -ct.slope : ct.slope) * 100) / 100;
     refs.add('Helsel et al. 2020');

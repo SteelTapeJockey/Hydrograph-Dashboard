@@ -8,8 +8,11 @@
      (OSE_Meter_Harvester/OSE_statewide: annual_diversion_by_pod.csv, readings.csv, meters.csv, anomalies.csv, pods.csv).
      Each year is the cleaned total shared by every NM water app (nm_water_methods.meter_totals): the year's diversion-meter
      readings summed, less the readings the harvester flags as bad for totals (spike, rollover spike, implausible rate,
-     negative correction, other negative). The year is kept; only a total still negative after cleaning, a POD without a
-     location and years before 1975 are left out. Owner names are not carried over.
+     negative correction, other negative). The year is kept. Left out: a total still negative after cleaning, a POD without
+     a location, years before 1975, and totals that no meter correction explains and that are not plausible for the well
+     itself: over 25,000 acre-feet, over 3 times the POD's own median year and over 2,000 acre-feet, or over 10 times its
+     median year and over 50 acre-feet (a 99 AF well that reads 8,372 AF one year). Large municipal wells pump 5,000-10,000
+     acre-feet a year, so there is no lower absolute cap. Owner names are not carried over.
   3. Public water systems and their sources (NMED Drinking Water Bureau, via the NM small water systems tool's
      data/water-systems.js): name, county, population, size, type, primary source, and each source's location, depth,
      water type and NMED's recorded static water level with its date (one reading per source). Owner and operator details
@@ -67,10 +70,15 @@ def pumping(h):
         except (TypeError, ValueError): drop['no location'] += len(ys); continue
         lon, lat = utm_to_lonlat(e, n, int(float(info.get('utm_zone') or 13)))
         good = {}
+        pos = [c for _, c in ys.values() if c is not None and c > 0]; med = statistics.median(pos) if pos else 0
         for y, (rep, cln) in ys.items():
             if cln is None: drop['no total'] += 1; continue
             if cln < 0: drop['negative after cleaning'] += 1; continue
             if y < 1975: drop['before 1975'] += 1; continue
+            why = ('over 25,000 AF' if cln > 25000
+                   else 'over 3x its median and 2,000 AF' if med > 0 and cln > 3 * med and cln > 2000
+                   else 'over 10x its median' if med > 0 and cln > 10 * med and cln > 50 else None)
+            if why: drop[why] += 1; continue
             good[y] = round(cln, 1); kept += 1
         if not good: continue
         u = (info.get('use_') or '').strip() or '?'
@@ -80,7 +88,7 @@ def pumping(h):
         out.append([round(lon, 5), round(lat, 5), uses.index(u), dep, a0, [good.get(y) for y in range(a0, a1 + 1)]])
     print(f'  pumping: {len(out)} metered PODs, {kept} POD-years kept (cleaned totals), {sum(drop.values())} left out {dict(drop)}')
     return {'cols': ['lon', 'lat', 'use', 'depth_ft', 'first_year', 'af_by_year'], 'uses': uses, 'first': y0, 'last': y1,
-            'method': 'cleaned totals: meter readings summed less those flagged bad for totals (nm_water_methods ' + NMW.VERSION + ')',
+            'method': 'cleaned totals: meter readings summed less those flagged bad for totals (nm_water_methods ' + NMW.VERSION + '), then years implausible for the well itself left out',
             'left_out': dict(drop), 'pods': out}
 
 def systems(path):

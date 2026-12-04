@@ -1257,7 +1257,8 @@ const state = {
     dtwMin:null, dtwMax:null,
     yearMin:null, yearMax:null, minYears:null
   },
-  areaSelection:null,     // {type:'polygon'|'county'|'huc'|'upload', rings:[[[lng,lat],...], ...], label:string}
+  areaSelection:null,     // {type:'polygon'|'county'|'huc'|'upload'|'multi', polygons:[...], label:string, parts:[...] (multi)}
+  areaMulti:false,        // "Select several areas": each pick is added to the selection
   clickSelectedSites: new Set(), // manually clicked-on wells (union with area selection)
   qualifyingSites: new Set(),    // wells actually contributing to the current composite hydrograph (after exclusions)
   algoQualifyingSites: new Set(), // wells the schedule algorithm would include, before manual exclusions
@@ -1839,7 +1840,8 @@ function syncFilterListsToSelection(inArea, hasSel){
       row.classList.toggle('absent', hasSel && n === 0);
       cb.checked = hasSel ? n > 0 : true;
       // picking ONE aquifer extent ticks only that extent (overlapping neighbours stay listed with counts, but unticked)
-      if(L.key==='aquiferExt' && state.areaSelection && state.areaSelection.exactIdx != null) cb.checked = (idx === state.areaSelection.exactIdx);
+      { const ps = areaPartsOf(state.areaSelection);
+        if(L.key==='aquiferExt' && ps.length && ps.every(q => q.exactIdx != null)) cb.checked = ps.some(q => q.exactIdx === idx); }
       if(cb.checked) keep.add(idx);
     });
     state.filters[L.key] = keep;
@@ -2023,10 +2025,54 @@ function extractPolygonsFromGeoJSON(gj){
   return out;
 }
 
-function setAreaSelection(sel){
+// ---- several areas at once ----------------------------------------------------------------------------------------------------------
+// With "Select several areas" on, every pick (a list, a map click, a drawn or uploaded shape) is added to the selection and the wells are
+// those inside any picked area. One picked area is an ordinary selection (type, id and aquifer containment kept); two or more make a
+// {type:'multi', parts:[...]} selection that carries the union of the polygons. Removing a chip goes back down.
+const AREA_PLURAL = {county:'Counties', huc:'HUC-8s', huc10:'HUC-10s', huc12:'HUC-12s', ose:'OSE basins', aquiferExtent:'Aquifer extents', studyarea:'Study areas', gwfs:'GWFS regions', gwfssub:'GWFS sub-regions', polygon:'Drawn areas', upload:'Uploaded areas'};
+const areaPartName = p => String(p.label || '').replace(/^[^:]*:\s*/, '');
+const areaPartKey = p => (p.type || '') + '|' + (p.label || '');
+const areaPartsOf = sel => !sel ? [] : (sel.type === 'multi' ? sel.parts : [sel]);
+function areaCombine(parts){
+  if(parts.length === 1) return parts[0];
+  const by = new Map(); parts.forEach(p => { if(!by.has(p.type)) by.set(p.type, []); by.get(p.type).push(areaPartName(p)); });
+  let room = 14;   // names written into the label; the rest are counted
+  const label = [...by.entries()].map(([t, names]) => { const take = names.slice(0, Math.max(1, room)); room -= take.length; return (AREA_PLURAL[t] || t) + ': ' + take.join(', ') + (take.length < names.length ? ' +' + (names.length - take.length) + ' more' : ''); }).join('; ');
+  return {type: 'multi', parts, polygons: parts.flatMap(p => p.polygons), label: parts.length + ' areas: ' + label, key: parts.map(areaPartKey).join('~')};
+}
+// is this well inside the selection?
+function areaSelHas(rec, sel){
+  if(sel.type === 'multi'){
+    if(!sel._m) sel._m = {ex: sel.parts.filter(p => p.exactIdx != null).map(p => p.exactIdx), poly: sel.parts.filter(p => p.exactIdx == null).flatMap(p => p.polygons)};
+    return sel._m.ex.some(i => rec[15].includes(i)) || (sel._m.poly.length > 0 && pointInPolygons(rec[1], rec[2], sel._m.poly));
+  }
+  return sel.exactIdx != null ? rec[15].includes(sel.exactIdx) : pointInPolygons(rec[1], rec[2], sel.polygons);   // precomputed containment for aquifer extents is more precise than the simplified display boundary
+}
+function areaChipsRender(){
+  const box = document.getElementById('area-chips'); if(!box) return;
+  const parts = areaPartsOf(state.areaSelection);
+  box.style.display = parts.length && (state.areaMulti || parts.length > 1) ? 'flex' : 'none';
+  box.innerHTML = parts.map((p, i) => `<span class="chip"><span>${escHtml(p.label)}</span><button type="button" data-i="${i}" title="Remove this area" aria-label="Remove ${escHtml(p.label)}">✕</button></span>`).join('');
+}
+function areaClearOnly(){   // drops the picked areas and nothing else (filters and settings stay)
+  state.areaSelection = null; state.excludedSites.clear(); areaLayer.clearLayers();
+  document.querySelectorAll('.pickitem.sel').forEach(el => el.classList.remove('sel'));
+  ['county-select', 'huc-select', 'ose-select', 'aquext-select', 'studyarea-select', 'gwfs-select'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
+  areaChipsRender(); recomputeActiveSet();
+}
+function setAreaSelection(sel, opts){
+  opts = opts || {};
+  let adding = false;
+  if(state.areaMulti && sel.type !== 'multi' && !opts.replace){
+    const have = areaPartsOf(state.areaSelection);
+    if(have.length){ adding = true; sel = have.some(p => areaPartKey(p) === areaPartKey(sel)) ? state.areaSelection : areaCombine(have.concat([sel])); }
+  }
   state.areaSelection = sel;
-  state.clickSelectedSites.clear(); // starting a fresh area selection shouldn't drag along old individually-clicked wells
-  state.excludedSites.clear(); // manual exclusions only persist until a new area selection is made
+  if(!adding && !opts.keep){
+    state.clickSelectedSites.clear(); // starting a fresh area selection shouldn't drag along old individually-clicked wells
+    state.excludedSites.clear(); // manual exclusions only persist until a new area selection is made
+  }
+  areaChipsRender();
   areaLayer.clearLayers();
   const gjPolys = sel.polygons.map(rings => ({type:'Polygon', coordinates:rings}));
   gjPolys.forEach(g=>{
@@ -2043,6 +2089,12 @@ function fitAreaBounds(){
   }catch(e){}
 }
 document.getElementById('btn-clear-selection').addEventListener('click', ()=>resetEverything(false));
+document.getElementById('area-multi').addEventListener('change', e => { state.areaMulti = e.target.checked; areaChipsRender(); });
+document.getElementById('area-chips').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if(!b) return;
+  const rest = areaPartsOf(state.areaSelection).filter((_, i) => i !== +b.dataset.i);
+  if(!rest.length) areaClearOnly(); else setAreaSelection(areaCombine(rest), {replace: true, keep: true});
+});
 document.getElementById('btn-reset-settings').addEventListener('click', ()=>resetEverything(true));
 
 function resetEverything(keepArea){
@@ -2051,7 +2103,7 @@ function resetEverything(keepArea){
   state.excludedSites.clear();
   state.chartHighlightSite = null;
   if(!keepArea){
-    state.areaSelection = null;
+    state.areaSelection = null; areaChipsRender();
     state.clickSelectedSites.clear();
     areaLayer.clearLayers();
     document.querySelectorAll('.pickitem.sel').forEach(el=>el.classList.remove('sel'));
@@ -2140,16 +2192,14 @@ function recomputeActiveSet(){
     inArea = new Uint8Array(NSITES);
     for(let s=0; s<NSITES; s++){
       if(!sel){ inArea[s] = hasSel ? 0 : 1; continue; }
-      const rec = SITES[s];
-      if(sel.exactIdx != null) inArea[s] = rec[15].includes(sel.exactIdx) ? 1 : 0; // precomputed containment, more precise than a runtime test against the simplified display boundary
-      else inArea[s] = pointInPolygons(rec[1], rec[2], sel.polygons) ? 1 : 0;
+      inArea[s] = areaSelHas(SITES[s], sel) ? 1 : 0;
     }
     state._inAreaFor = sel; state._inAreaBase = Uint8Array.from(inArea);
   }
 
   state.clickSelectedSites.forEach(s=>{ inArea[s] = 1; });
   // 2. when the selection itself changed, re-tick every filter list to just what exists in it
-  const sig = (sel ? (sel.type||'')+'|'+(sel.label||'') : '') + '#' + [...state.clickSelectedSites].join(',');
+  const sig = (sel ? (sel.type||'')+'|'+(sel.key||sel.label||'') : '') + '#' + [...state.clickSelectedSites].join(',');
   if(sig !== state._selSig){ state._selSig = sig; syncFilterListsToSelection(inArea, hasSel); }
   // 3. apply the filters
   for(let s=0; s<NSITES; s++){
@@ -2824,6 +2874,9 @@ function otLastCompleteYear(){
   return Math.floor((lastFull - em) / 12) - ey;
 }
 function otUnits(){ return otFeet(state.otp.method) ? 'ft' : 'SD'; }
+// Numbers written next to the chart (tiles, notes, report) follow the shared rule, + = water level rising. The chart itself keeps its axis units
+// (depth to water: + = deeper, drawn downward), so a composite change or rate is flipped here when the chart shows depth in feet.
+function hxRise(v){ return (v == null || !isFinite(v)) ? v : ((otFeet(state.otp.method) && state.valueMode === 'depth') ? -v + 0 : v); }
 function candidatePoolForSchedule(){
   return Array.from(state.activeSet || []).filter(s => (siteMonthMap.get(s) || []).length);
 }
@@ -3757,12 +3810,12 @@ function updateExplainPanel(result, set, allExcluded){
       const drawn = medianSeries.filter(v=>v!=null).length;
       parts.push(`${qualifying.length.toLocaleString()} of the ${poolSize.toLocaleString()} selected well(s) pass the record rules (${result.tooShort.toLocaleString()} too short); ${drawn} year(s) from ${labels[0]} to ${labels[labels.length-1]} have at least ${o.minN} wells` + (drawn < labels.length ? `, and ${labels.length - drawn} year(s) in between are left empty` : '') + `. The bars show how many wells are in each year; years with fewer than ${OT_THIN} wells have hollow markers and deserve caution.`);
       if(result.unfinished) parts.push(`${state.waterYear ? 'Water year' : 'Year'} ${result.unfinished.years.join(', ')} is not finished (the newest reading is dated ${result.unfinished.newest}), so it is not plotted; ${result.unfinished.wells.toLocaleString()} wells already have a reading in it.`);
-      if(result.seasonCheck && result.seasonCheck.warn){ const x = result.seasonCheck.show; parts.push(`The same ${result.seasonCheck.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${x.winter >= 0 ? '+' : ''}${x.winter.toFixed(1)} ft from ${x.from} to ${x.to}, against ${x.all >= 0 ? '+' : ''}${x.all.toFixed(1)} ft for the all-year line, so the season matters here.`); }
+      if(result.seasonCheck && result.seasonCheck.warn){ const x = result.seasonCheck.show; parts.push(`The same ${result.seasonCheck.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${hxFmt(hxRise(x.winter), 1, true)} ft from ${x.from} to ${x.to}, against ${hxFmt(hxRise(x.all), 1, true)} ft for the all-year line (+ = rising), so the season matters here.`); }
       if(result.lag) parts.push(`The last plotted year (${result.lag.year}) rests on ${result.lag.n.toLocaleString()} wells against a typical ${result.lag.typical.toLocaleString()} in the years before it: agencies report with a delay, so it may change as more readings arrive.`);
       if(result.spikeDropped) parts.push(`${result.spikeDropped} annual value(s) were dropped by the spike filter.`);
       if(despikeRemoved > 0) parts.push(`${despikeRemoved} likely bad reading(s) were excluded as data-entry errors.`);
       const u = otUnits();
-      if(result.compTrend) parts.push(`Trend of the composite median: ${result.compTrend.slope>=0?'+':''}${result.compTrend.slope.toFixed(3)} ${u}/yr (Theil–Sen; Mann–Kendall p = ${result.compTrend.p.toFixed(3)}, optimistic because annual values are autocorrelated)` + (o.method === 'chain' ? (state.valueMode === 'depth' ? ` — positive means depth to water is increasing (water table falling).` : ` — positive means the water surface is rising.`) : ` — positive means water levels are rising.`));
+      if(result.compTrend){ const rs = hxRise(result.compTrend.slope); parts.push(`Trend of the composite median: ${hxFmt(rs, 3, true)} ${u}/yr, positive = water level rising (Theil–Sen; Mann–Kendall p = ${result.compTrend.p.toFixed(3)}, corrected for neighbouring years being alike when there are 8 or more years).`); }
       const ss = result.slopeStats;
       if(ss) parts.push(`Per well: median Theil–Sen slope ${ss.median>=0?'+':''}${ss.median.toFixed(2)} ft/yr of water level (95% CI ${ss.ci[0].toFixed(2)} to ${ss.ci[1].toFixed(2)}; negative = falling), ${Math.round(100*ss.falling/ss.n)}% of wells falling, ${ss.sig} with a significant trend (p < 0.05).`);
       if(result.band){
@@ -4017,7 +4070,7 @@ function wvTrendUp(s){   // ft/yr, + = water level rising (siteTrend is + = decl
 function wvSetStatLabels(view){
   const cells = [...document.querySelectorAll('#drawer-controls .stat-grid .cell .l')];
   if(!wvStatLabels) wvStatLabels = cells.map(c => c.textContent);
-  const t = view === 'wells' ? ['wells plotted', WV_STEP[wv.stepUsed || wv.step].noun, 'years covered', 'median well trend / yr'] : wvStatLabels;
+  const t = view === 'wells' ? ['wells plotted', WV_STEP[wv.stepUsed || wv.step].noun, 'years covered', 'median well trend / yr (+ = rising)'] : wvStatLabels;
   cells.forEach((c, i) => { c.textContent = t[i]; });
 }
 function wvColorOf(w, i){
@@ -4609,9 +4662,12 @@ function hxuState(){
   const P = [], left = [];
   const sel = state.areaSelection;
   if(sel){
-    if(HXU_SELECTS[sel.type]) P.push(['a', HXU_SELECTS[sel.type].replace('-select', '') + '|' + String(sel.label || '').replace(/^[^:]*:\s*/, '')]);
-    else if(sel.type === 'polygon' && sel.polygons[0] && sel.polygons[0][0].length <= 300) P.push(['poly', sel.polygons[0][0].map(c => (+c[0]).toFixed(4) + ',' + (+c[1]).toFixed(4)).join(';')]);
-    else left.push(sel.type === 'upload' ? 'the uploaded area' : 'the ' + sel.type + ' area');
+    const parts = areaPartsOf(sel), named = parts.filter(p => HXU_SELECTS[p.type]);
+    if(named.length) P.push(['a', named.map(p => HXU_SELECTS[p.type].replace('-select', '') + '|' + areaPartName(p)).join(';;')]);   // several areas: joined with ;;
+    parts.filter(p => !HXU_SELECTS[p.type]).forEach(p => {
+      if(p.type === 'polygon' && parts.length === 1 && p.polygons[0] && p.polygons[0][0].length <= 300) P.push(['poly', p.polygons[0][0].map(c => (+c[0]).toFixed(4) + ',' + (+c[1]).toFixed(4)).join(';')]);
+      else left.push(p.type === 'upload' ? 'the uploaded area' : p.type === 'polygon' ? 'the drawn area' : 'the ' + p.type + ' area');
+    });
   }
   if(state.clickSelectedSites.size){
     if(state.clickSelectedSites.size <= HXU_MAX_WELLS) P.push(['w', [...state.clickSelectedSites].map(s => rawWellKey(s).replace('\u0001', '~')).join(',')]);
@@ -4680,14 +4736,19 @@ async function hxRestoreFromUrl(){
     }
     // selection
     if(q.a){
-      const [key, name] = [q.a.slice(0, q.a.indexOf('|')), q.a.slice(q.a.indexOf('|') + 1)];
+      const entries = q.a.split(';;');
+      if(entries.length > 1){ state.areaMulti = true; const mc = document.getElementById('area-multi'); if(mc) mc.checked = true; }
+      for(const ent of entries){
+      const before = state.areaSelection;
+      const [key, name] = [ent.slice(0, ent.indexOf('|')), ent.slice(ent.indexOf('|') + 1)];
       const el = document.getElementById(key + '-select'); const want = name.trim().toLowerCase();
       if(key === 'gwfssub'){ const j = GWFS.subs.findIndex(x => x.name.toLowerCase() === want); if(j >= 0) gwfsFillSubs(GWFS.regions.findIndex(r => r.name === GWFS.subs[j].region)); }
       const find = () => el && ([...el.options].find(o => o.value && o.textContent.trim().toLowerCase() === want) || [...el.options].find(o => o.value && o.textContent.trim().toLowerCase().includes(want)));
       let opt = find();
       for(let i = 0; i < 75 && !opt; i++){ await new Promise(r => setTimeout(r, 200)); opt = find(); }   // the lists fill in as the boundary files arrive
       if(opt){ el.value = opt.value; el.dispatchEvent(new Event('change'));
-        for(let i = 0; i < 100 && !state.areaSelection; i++) await new Promise(r => setTimeout(r, 200)); }
+        for(let i = 0; i < 100 && state.areaSelection === before; i++) await new Promise(r => setTimeout(r, 200)); }
+      }
     } else if(q.poly){
       const ring = q.poly.split(';').map(p => p.split(',').map(Number)).filter(p => p.length === 2 && isFinite(p[0]) && isFinite(p[1]));
       if(ring.length >= 3){ if(ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) ring.push(ring[0]); setAreaSelection({type: 'polygon', polygons: [[ring]], label: `Drawn polygon (${ring.length - 1} pts)`}); }
@@ -5112,7 +5173,7 @@ async function ocoReadingsFor(sites){
 function ocoMedOff(){ const o = (oco.offsets || []).slice().sort((a,b)=>a-b); return o.length ? o[o.length >> 1].toFixed(2) : 'n/a'; }
 function ocoMaybe(){
   if(!ocoOn() || !oco.ids.size || oco.busy) return;
-  const sel = state.areaSelection, key = (sel ? sel.label : '') + '|' + state.clickSelectedSites.size;
+  const sel = state.areaSelection, key = (sel ? (sel.key || sel.label) : '') + '|' + state.clickSelectedSites.size;
   if(!sel && !state.clickSelectedSites.size) return;
   if(key === oco.lastKey) return; oco.lastKey = key;
   const sites = [...state.activeSet];
@@ -5130,8 +5191,8 @@ function renderCompBanner(result){
     html += `<div><b>Caution:</b> around ${S.from}–${S.to} the wells measured sit in a different part of the area and behave differently from the rest (often because pumping differs between the two), so the line there follows those wells rather than the whole area (details under the chart). ` +
       (o.method !== 'units' ? '<a id="cb-units" style="cursor:pointer; color:var(--accent);">Switch to Area units</a> · ' : 'Area units is on. ') +
       (o.fixed ? `Fixed well set is on (${o.fixed}%).` : '<a id="cb-fixed" style="cursor:pointer; color:var(--accent);">Compare with a fixed well set (70%)</a>') + '</div>'; }
-  if(H){ const x = H.show, dep = state.valueMode !== 'elevation', f = v => (v >= 0 ? '+' : '') + v.toFixed(1);
-    html += `<div${cw ? ' style="margin-top:4px;"' : ''}><b>Caution:</b> the same ${H.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${f(x.winter)} ft from ${x.from} to ${x.to}, against ${f(x.all)} ft for the all-year line${dep ? ' (+ = deeper)' : ''}: the season matters here (often summer pumping), so the all-year line is partly a seasonal effect. ` +
+  if(H){ const x = H.show, f = v => hxFmt(hxRise(v), 1, true);
+    html += `<div${cw ? ' style="margin-top:4px;"' : ''}><b>Caution:</b> the same ${H.wells.toLocaleString()} wells read in winter only (Nov–Feb) change by ${f(x.winter)} ft from ${x.from} to ${x.to}, against ${f(x.all)} ft for the all-year line (+ = rising): the season matters here (often summer pumping), so the all-year line is partly a seasonal effect. ` +
       '<a id="cb-winter" style="cursor:pointer; color:var(--accent);">Use winter readings only (Nov–Feb)</a></div>'; }
   el.style.display = 'block'; el.innerHTML = html;
   const u = document.getElementById('cb-units'); if(u) u.onclick = () => { state.otp.method = 'units'; syncOtUi(); renderChart(); };
@@ -5524,24 +5585,25 @@ function renderChart(){
   const dec = units === 'SD' ? 2 : 1;
   const fmtChg = (a,b)=>{
     if(a==null||b==null) return '–';
-    const d = b-a;
+    const d = hxRise(b-a);   // + = water level rising, whatever the chart axis shows
     return (d>=0?'+':'')+d.toFixed(dec)+' '+units;
   };
   const firstLast = arr=>[arr.find(v=>v!=null), [...arr].reverse().find(v=>v!=null)];
   const tEl = document.getElementById('stat-meanchg'), mEl = document.getElementById('stat-medchg');
   const ct = result.compTrend;
-  tEl.textContent = ct ? (ct.slope>=0?'+':'') + ct.slope.toFixed(units === 'SD' ? 3 : 2) + ' ' + units : '–';
-  tEl.title = ct ? `Theil–Sen slope of the composite median of all qualifying wells over ${ct.n} years (Mann–Kendall p = ${ct.p.toFixed(3)})` : 'Needs 4+ plotted years';
+  { const rs = ct ? hxRise(ct.slope) : null;
+    tEl.textContent = ct ? (rs>=0?'+':'') + rs.toFixed(units === 'SD' ? 3 : 2) + ' ' + units : '–';
+    tEl.title = ct ? `Theil–Sen slope of the composite median of all qualifying wells over ${ct.n} years, + = water level rising (Mann–Kendall p = ${ct.p.toFixed(3)})` : 'Needs 4+ plotted years'; }
   if(groupsShown && window._lastGroups){
     mEl.textContent = window._lastGroups.map(gp=>{ const [f,l] = firstLast(gp.medianSeries); return gp.label.split(' (')[0]+' '+fmtChg(f,l); }).join(' · ');
-    mEl.title = 'Median change, first to last plotted year, per group';
+    mEl.title = 'Median change, first to last plotted year, per group (+ = water level rising)';
   } else if(compareOn && window._lastSeasonOverlays){
     mEl.textContent = window._lastSeasonOverlays.map(ov=>{ const [f,l] = firstLast(ov.medianSeries); return ov.label.slice(0,3)+' '+fmtChg(f,l); }).join(' · ');
-    mEl.title = 'Median change, first to last plotted year, per season';
+    mEl.title = 'Median change, first to last plotted year, per season (+ = water level rising)';
   } else {
     const [fi, li] = hxFirstLast(medianSeries, nSeries);
     mEl.textContent = fi >= 0 ? fmtChg(medianSeries[fi], medianSeries[li]) : '–';
-    mEl.title = fi >= 0 ? `Composite median in ${xvals[li]} minus ${xvals[fi]}: the first and last plotted years with at least ${OT_THIN} wells (all plotted years when fewer), so a thin year at either end does not set the number` : '';
+    mEl.title = fi >= 0 ? `Change of the composite median from ${xvals[fi]} to ${xvals[li]}, + = water level rising: the first and last plotted years with at least ${OT_THIN} wells (all plotted years when fewer), so a thin year at either end does not set the number` : '';
   }
 
   window._lastComposite = {labels, xvals, meanSeries, medianSeries, minSeries, maxSeries, nSeries, anchorSeries: result.anchorSeries, band: result.band, qualifying, poolSize, perWell, wells: result.wells, ids: qualifying.map(s=>SITES[s][0]), method: o.method, compTrend: result.compTrend, prov: null};
@@ -5643,15 +5705,17 @@ document.getElementById('btn-export-hydrograph').addEventListener('click', ()=>{
   const overlays = window._lastSeasonOverlays || window._lastGroups;
   const u = otFeet(c.method) ? 'ft' : 'sd';
   const f = v => v==null ? '' : v.toFixed(4);
+  // the values are the chart's values, so say which way is positive (depth: + = deeper water; elevation and the SD methods: + = more water)
+  const posMeans = !otFeet(c.method) ? 'wetter (up)' : (state.valueMode === 'depth' ? 'deeper water (depth to water)' : 'rising water level (elevation)');
   if(overlays && overlays.length){
     const header = ['year'];
     overlays.forEach(ov=>{ header.push(ov.label+'_median_'+u, ov.label+'_mean_'+u); });
-    header.push('method','n_wells_qualifying');
+    header.push('method','n_wells_qualifying','positive_means');
     const rows = [header];
     c.labels.forEach((label,i)=>{
       const row = [label];
       overlays.forEach(ov=>{ row.push(f(ov.medianSeries[i]), f(ov.meanSeries[i])); });
-      row.push(c.method, c.qualifying.length);
+      row.push(c.method, c.qualifying.length, posMeans);
       rows.push(row);
     });
     downloadCsv('nm_composite_hydrograph_groups.csv', rows);
@@ -5663,6 +5727,7 @@ document.getElementById('btn-export-hydrograph').addEventListener('click', ()=>{
     const CV = window._lastCoverage && window._lastCoverage.labels.join() === c.labels.join() ? window._lastCoverage : null; if(CV) header.push('area_measured_pct', 'huc10_measured', 'huc10_total');
     const includeWells = state.showSpaghetti && c.perWell && c.perWell.length;
     if(includeWells) c.perWell.forEach(pw => { const nm = nmbgmrIdOf(pw.site); header.push('well_'+SITES[pw.site][0] + ((nm && nm !== SITES[pw.site][0]) ? ' (NMBGMR '+nm+')' : '')); });
+    header.push('positive_means');
     const rows = [header];
     c.labels.forEach((label,i)=>{
       const row = [label, f(c.medianSeries[i]), f(c.meanSeries[i]), f(c.minSeries[i]), f(c.maxSeries[i]), c.nSeries[i], c.qualifying.length, c.method];
@@ -5671,6 +5736,7 @@ document.getElementById('btn-export-hydrograph').addEventListener('click', ()=>{
       if(c.method === 'chain') row.push(c.anchorSeries && c.anchorSeries[i] != null ? c.anchorSeries[i] : '');
       if(CV) row.push(CV.pct[i], CV.nu[i], CV.units);
       if(includeWells) c.perWell.forEach(pw => row.push(f(pw.values[i])));
+      row.push(posMeans);
       rows.push(row);
     });
     downloadCsv('nm_composite_hydrograph.csv', rows);
@@ -5824,7 +5890,7 @@ function singleWellGeoJSON(s, flag, method){
     properties:{...m,
       bad_reading_filter: !!flag, yearly_method: method||'weighted', n_months_with_data: d.rows.length, n_flagged: d.flagged,
       first_year: d.rows.length ? d.rows[0].year : null, last_year: d.rows.length ? d.rows[d.rows.length-1].year : null,
-      trend_ft_per_yr_depth: isNaN(siteTrend[s]) ? null : r2(siteTrend[s]),
+      trend_ft_per_yr_positive_is_rising: isNaN(siteTrend[s]) ? null : r2(-siteTrend[s] + 0),
       depth_units:'feet below land surface', elevation_units:'feet above datum of land-surface elevation',
       monthly_readings: d.rows.map(r=>({year:r.year, month:r.month, depth_to_water_ft:r2(r.depth), water_surface_elev_ft:r2(r.elev), n_readings:r.n, flagged:r.flagged})),
       yearly_values: d.yearly.map(y=>({year:y.year, depth_to_water_ft:r2(y.depth), water_surface_elev_ft:r2(y.elev), n_readings:y.n}))
@@ -6363,6 +6429,33 @@ function apiClassOf(spec, p){
   }
   const v = spec.val(p); return v == null || v === '' ? null : String(v);
 }
+// Rows of one API collection for the map layers, the filters and the well popups. The water-quality collections the Chemistry
+// Explorer corrects (nitrate as N, non-detects 0, water type and charge balance from same-date ions) come from its published file;
+// if that can't be read (once per visit), or does not cover the collection, the API's own rows are used with the nitrate fix.
+let wqCorrectedOk = null;   // null = not tried yet, true = loaded, false = could not be read
+async function wqCorrectedData(){
+  if(wqCorrectedOk === false) return null;
+  try{ const d = await NMW.loadCorrectedWQ(); wqCorrectedOk = true; return d; }
+  catch(e){ wqCorrectedOk = false; console.warn('corrected chemistry', e); return null; }
+}
+async function wqFeatures(coll, props){
+  if(NMW.WQ_CORRECTED_COLLECTIONS.includes(coll)){
+    const f = NMW.correctedFeatures(await wqCorrectedData(), coll);
+    if(f) return f;
+  }
+  const {features} = await apiFeatures(coll, {properties: props});
+  return features.map(f => ({properties: NMW.fixApiProperties(coll, f.properties || {})}));
+}
+const wqRowMaps = new Map();   // collection -> Map('source|id' -> row), from the corrected file
+async function wqRowFor(coll, source, id){   // the corrected row; undefined = no row for this well; null = no corrected file for this collection
+  if(!NMW.WQ_CORRECTED_COLLECTIONS.includes(coll)) return null;
+  if(!wqRowMaps.has(coll)){
+    const f = NMW.correctedFeatures(await wqCorrectedData(), coll);
+    wqRowMaps.set(coll, f ? new Map(f.map(x => [x.properties.source + '|' + x.properties.id, x.properties])) : null);
+  }
+  const m = wqRowMaps.get(coll); return m ? m.get(source + '|' + id) : null;
+}
+Object.assign(window.__hx || (window.__hx = {}), {wqFeatures, wqRowFor, wqOk: () => wqCorrectedOk, wqReset: () => { wqCorrectedOk = null; wqRowMaps.clear(); }});   // test hooks
 async function apiLoadLayer(id){
   const spec = apiLayerById(id); if(!spec) return null;
   const cached = apiState.layers[id];
@@ -6371,11 +6464,7 @@ async function apiLoadLayer(id){
   const promise = (async()=>{
     // the corrected chemistry published by the Chemistry Explorer (nitrate as N, non-detects 0, water type and charge balance
     // from same-date ions) replaces the API's own tables; if it can't be read, the API's rows with the nitrate fix
-    let features = null;
-    if(NMW.WQ_CORRECTED_COLLECTIONS.includes(spec.coll)){
-      try{ features = NMW.correctedFeatures(await NMW.loadCorrectedWQ(), spec.coll); }catch(e){ console.warn('corrected chemistry', e); }
-    }
-    if(!features) features = (await apiFeatures(spec.coll, {properties:'source,id,' + spec.props})).features.map(f => ({properties: NMW.fixApiProperties(spec.coll, f.properties || {})}));
+    const features = await wqFeatures(spec.coll, 'source,id,' + spec.props);
     const byIdx = new Map(), counts = new Map();
     for(const f of features){
       const p = f.properties, s = apiSiteIdx(p.source, p.id); if(s == null) continue;
@@ -6426,7 +6515,7 @@ async function apiSelectLayer(id){
 
 /* ---- D. Popup: live per-well attributes ---- */
 const POPUP_API = [
-  ['nm_waterlevel_trends',   (p,s)=>'API trend: <b>' + (p.trend_category || 'n/a') + '</b>' + (p.slope_per_year != null ? ' (' + (Math.round(-p.slope_per_year * 1000) / 1000) + ' ' + (p.slope_units || 'ft/yr') + ', + = rising' + (p.mk_p_value != null ? ', p ' + (p.mk_p_value < 0.001 ? '< 0.001' : '= ' + p.mk_p_value) : '') + (p.mk_tau != null ? ', tau ' + p.mk_tau : '') + (p.span_years != null ? ', ' + p.span_years + ' yr span' : '') + ')' : '') + (s != null && !isNaN(siteTrend[s]) ? ' · this tool: ' + (siteTrend[s] >= 0 ? '+' : '') + siteTrend[s].toFixed(2) + ' ft/yr' : '')],
+  ['nm_waterlevel_trends',   (p,s)=>'API trend: <b>' + (p.trend_category || 'n/a') + '</b>' + (p.slope_per_year != null ? ' (' + (Math.round(-p.slope_per_year * 1000) / 1000) + ' ' + (p.slope_units || 'ft/yr') + ', + = rising' + (p.mk_p_value != null ? ', p ' + (p.mk_p_value < 0.001 ? '< 0.001' : '= ' + p.mk_p_value) : '') + (p.mk_tau != null ? ', tau ' + p.mk_tau : '') + (p.span_years != null ? ', ' + p.span_years + ' yr span' : '') + ')' : '') + (s != null && !isNaN(siteTrend[s]) ? ' · this tool: ' + (siteTrend[s] <= 0 ? '+' : '') + (-siteTrend[s]).toFixed(2) + ' ft/yr, + = rising' : '')],
   ['nm_waterlevel_data_density', p=>p.observations_per_year != null ? 'Sampling: <b>' + Number(p.observations_per_year).toLocaleString() + ' readings/yr</b>' + (p.mean_interval_days != null ? ' (every ' + p.mean_interval_days + ' d on average)' : '') : null],
   ['nm_monitoring_recency',  p=>'Monitoring: <b>' + p.status + '</b>' + (p.days_since_last != null ? ' (' + Number(p.days_since_last).toLocaleString() + ' d since last reading)' : '')],
   ['nm_mcl_exceedance',      p=>'MCL: <b>' + (p.any_exceedance ? 'exceeds ' + (()=>{ try{ return JSON.parse(p.exceeded_analytes).join(', '); }catch(e){ return p.exceeded_analytes; } })() : 'none exceeded') + '</b>'],
@@ -6442,6 +6531,8 @@ async function apiLoadPopup(s){
     box.textContent = 'Loading live indicators…';
     const out = await Promise.all(POPUP_API.map(async([coll, fmt])=>{
       try{
+        const cr = await wqRowFor(coll, source, rec[0]);   // MCL exceedances and water type: the corrected chemistry when it can be read
+        if(cr !== null) return cr ? fmt(cr, s) : null;
         const j = await apiJson('/collections/'+coll+'/items', {f:'json', limit:1, skipGeometry:'true', source, id:rec[0]});
         const f = j.features && j.features[0]; if(!f) return null;
         return fmt(f.properties, s);
@@ -6450,7 +6541,7 @@ async function apiLoadPopup(s){
     cached = out.filter(Boolean); apiState.popup.set(s, cached);
   }
   const b2 = document.getElementById('pop-api-' + s); if(!b2) return;
-  b2.innerHTML = cached.length ? '<div style="font-size:11px; color:var(--muted); margin-top:6px; border-top:1px solid var(--border); padding-top:4px;">Live from NM Unified Water Data API</div>' + cached.map(t=>'<div class="kv" style="display:block;">' + t + '</div>').join('') : '<div style="font-size:11px; color:var(--muted); margin-top:6px;">No live indicators for this well in the API.</div>';
+  b2.innerHTML = cached.length ? '<div style="font-size:11px; color:var(--muted); margin-top:6px; border-top:1px solid var(--border); padding-top:4px;">Live from NM Unified Water Data API' + (wqCorrectedOk ? '; MCL exceedances and water type corrected by the NM Water Chemistry Explorer' : '') + '</div>' + cached.map(t=>'<div class="kv" style="display:block;">' + t + '</div>').join('') : '<div style="font-size:11px; color:var(--muted); margin-top:6px;">No live indicators for this well in the API.</div>';
 }
 
 /* ---- E. Raw data download, straight from the API ---- */
@@ -6640,7 +6731,7 @@ function resetReadQ(apply){
 (()=>{
   const fc = BOOT.info.flagCounts, pct = n => fc.total ? (100*n/fc.total).toFixed(1) + '%' : '0%';
   const el = document.getElementById('rq-hint');
-  if(el && fc) el.textContent = 'Of ' + fc.total.toLocaleString() + ' readings: ' + pct(fc.static) + ' marked static, ' + pct(fc.disturbed) + ' pumping/affected, ' + pct(fc.approved) + ' approved (' + pct(fc.provisional) + ' provisional), ' + pct(fc.manual) + ' manual, ' + pct(fc.logger) + ' continuous logger. Only some agencies (mainly USGS) supply qualifiers and approval status, so "static only" and "approved only" drop everyone else’s readings.';
+  if(el && fc) el.textContent = 'Pumping / affected readings are left out unless you untick the first box. Of ' + fc.total.toLocaleString() + ' readings: ' + pct(fc.static) + ' marked static, ' + pct(fc.disturbed) + ' pumping/affected, ' + pct(fc.approved) + ' approved (' + pct(fc.provisional) + ' provisional), ' + pct(fc.manual) + ' manual, ' + pct(fc.logger) + ' continuous logger. Only some agencies (mainly USGS) supply qualifiers and approval status, so "static only" and "approved only" drop everyone else’s readings.';
 })();
 
 // ---- API statistics tables (loaded in the background after the page is up) ----
@@ -6661,7 +6752,7 @@ function ensureApiTables(){
   let done = 0;
   apiTablesPromise = apiPool(API_TABLES.map(([name, coll, props])=>async()=>{
     try{
-      const {features} = await apiFeatures(coll, {properties: props});
+      const features = NMW.WQ_CORRECTED_COLLECTIONS.includes(coll) ? await wqFeatures(coll, props) : (await apiFeatures(coll, {properties: props})).features;   // chemistry filters see the same corrected values as the layers
       const m = new Map();
       for(const f of features){ const p = f.properties || {}; const s = apiSiteIdx(p.source, p.id); if(s != null && !m.has(s)) m.set(s, p); }
       apiTables[name] = m;
@@ -7451,13 +7542,13 @@ function hxExtrasReset(){
 async function hxProjBuild(){
   const {P} = hxuState(), sel = state.areaSelection, f = state.filters;
   const names = (set, list) => set ? [...set].map(i => i === -1 ? null : list[i]) : null;
-  const linkable = sel && (HXU_SELECTS[sel.type] || (sel.type === 'polygon' && sel.polygons[0] && sel.polygons[0][0].length <= 300));
+  const savePart = (a, single) => ({type: a.type, label: a.label || '', exactIdx: a.exactIdx == null ? null : a.exactIdx, polygons: (HXU_SELECTS[a.type] || (single && a.type === 'polygon' && a.polygons[0] && a.polygons[0][0].length <= 300)) ? null : a.polygons});
   let readings = null; try{ const u = await idbGet('userReadings'); if(u && u.rows && u.rows.length) readings = {name: u.name || '', rows: u.rows}; }catch(e){}
   return {
     app: 'NM Hydrograph Explorer', kind: 'hydrograph-project', version: HX_PROJ_VER, saved: new Date().toISOString(),
     data: {maxDate: BOOT.info && BOOT.info.maxDate, readings: BOOT.raw ? BOOT.raw.n : null},
     screen: hxScreen || 'map', link: Object.fromEntries(P),
-    area: sel ? {type: sel.type, label: sel.label || '', exactIdx: sel.exactIdx == null ? null : sel.exactIdx, polygons: linkable ? null : sel.polygons} : null,
+    area: sel ? (sel.type === 'multi' ? {type: 'multi', label: sel.label, parts: sel.parts.map(a => savePart(a, false))} : savePart(sel, true)) : null,
     wells: [...state.clickSelectedSites].map(hxProjKey),
     excluded: [...state.excludedSites].map(hxProjKey),
     highlight: state.chartHighlightSite != null ? hxProjKey(state.chartHighlightSite) : null,
@@ -7535,7 +7626,11 @@ async function hxProjOpen(p){
   try{ setScreen(p.screen || 'charts'); }catch(e){}
   await hxRestoreFromUrl();
   // what the link could not carry
-  if(p.area && p.area.polygons && !state.areaSelection) setAreaSelection({type: p.area.type, label: p.area.label, polygons: p.area.polygons, exactIdx: p.area.exactIdx == null ? undefined : p.area.exactIdx});
+  if(p.area && p.area.type === 'multi' && Array.isArray(p.area.parts)){
+    state.areaMulti = true; { const mc = document.getElementById('area-multi'); if(mc) mc.checked = true; }
+    const have = new Set(areaPartsOf(state.areaSelection).map(areaPartKey));   // named areas came back with the link; shapes are added here
+    p.area.parts.forEach(q => { if(q.polygons && !have.has((q.type || '') + '|' + (q.label || ''))) setAreaSelection({type: q.type, label: q.label, polygons: q.polygons, exactIdx: q.exactIdx == null ? undefined : q.exactIdx}); });
+  } else if(p.area && p.area.polygons && !state.areaSelection) setAreaSelection({type: p.area.type, label: p.area.label, polygons: p.area.polygons, exactIdx: p.area.exactIdx == null ? undefined : p.area.exactIdx});
   const wells = (p.wells || []).map(k => hxuSite(k)).filter(s => s != null);
   (p.wells || []).forEach(k => { if(hxuSite(k) == null) missing.push(k); });
   if(wells.length > state.clickSelectedSites.size){ wells.forEach(s => state.clickSelectedSites.add(s)); recomputeActiveSet(); }
@@ -7629,8 +7724,8 @@ async function hxReportBuild(){
   const statRows = [['Wells in the composite', `${res.qualifying.length.toLocaleString()} of ${res.poolSize.toLocaleString()} selected` + (state.excludedSites.size ? ` (${state.excludedSites.size} left out by hand)` : '')],
     ['By source', [...bySrc.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')],
     ['Years plotted', `${med.filter(v => v != null).length} (${yrs[F0]}–${yrs[L0]})`],
-    ['Change, first to last year', `${yrs[F]} to ${yrs[Lx]}: median line ${hxFmt(med[Lx] - med[F], dec, true)} ${units}, mean line ${hxFmt(mean[Lx] - mean[F], dec, true)} ${units}` + (state.valueMode === 'depth' && units === 'ft' ? ' (+ = deeper water)' : '')],
-    ['Composite trend', ct ? `${hxFmt(ct.slope, units === 'SD' ? 3 : 2, true)} ${units}/yr (Theil–Sen; Mann–Kendall p = ${ct.p.toFixed(3)}, ${ct.n} years)` : '–'],
+    ['Change, first to last year', `${yrs[F]} to ${yrs[Lx]}: median line ${hxFmt(hxRise(med[Lx] - med[F]), dec, true)} ${units}, mean line ${hxFmt(hxRise(mean[Lx] - mean[F]), dec, true)} ${units} (+ = water level rising)`],
+    ['Composite trend', ct ? `${hxFmt(hxRise(ct.slope), units === 'SD' ? 3 : 2, true)} ${units}/yr, + = rising (Theil–Sen; Mann–Kendall p = ${ct.p.toFixed(3)}, ${ct.n} years)` : '–'],
     ['Per-well trends', ss ? `median ${hxFmt(ss.median, 2, true)} ft/yr (95% CI ${hxFmt(ss.ci[0], 2, true)} to ${hxFmt(ss.ci[1], 2, true)}); ${ss.falling} of ${ss.n} falling in water-level sense; ${ss.sig} with p < 0.05` : '–'],
     ['Uncertainty', res.band && res.band.B ? `95% bootstrap band of the median from ${res.band.B} resamples of ${res.band.groups} well groups` : 'band off']];
   if(state.showIqr && window._lastIqr){ const b = window._lastIqr; statRows.push(['Spread between wells', `middle half of the wells spans ${hxFmt(b.hi[Lx] - b.lo[Lx], dec)} ${units} in ${yrs[Lx]}`]); }
@@ -7649,7 +7744,7 @@ async function hxReportBuild(){
     <h2>Composite hydrograph</h2><img class="r-chart" src="${chartImg}" alt="composite chart">
     <h2>Statistics</h2>${tbl(statRows)}
     ${summHtml}${pubHtml}
-    <h2>How it was made</h2><p class="r-how">Each well gets one value per ${o.bin > 1 ? o.bin + '-year step (the median of its yearly values, each the median of its monthly values)' : 'year (the median of its monthly values)'}; values that jump more than the spike limit from both neighbours and likely data-entry errors are left out, and a well needs the record shown under Well rules. The wells are then fitted together so that each is compared only with itself: a robust two-way fit gives every well its own typical level and every ${o.bin > 1 ? 'step' : 'year'} one value, using all wells at once, so wells joining or leaving the record cannot move the line. The line is the change since the first plotted ${o.bin > 1 ? 'step' : 'year'}; ${o.bin > 1 ? 'steps' : 'years'} with fewer than ${o.minN} wells are left empty and nothing is interpolated. ${o.cellKm ? `Wells in the same ${o.cellKm} km cell share one vote each year. ` : ''}The shaded band is the 95% bootstrap range of the median, from resampling groups of nearby wells${state.showIqr ? '; the dotted band holds the middle half of the wells' : ''}. Trends are Theil–Sen slopes with Mann–Kendall tests (p values are optimistic because yearly values are autocorrelated).</p>
+    <h2>How it was made</h2><p class="r-how">Each well gets one value per ${o.bin > 1 ? o.bin + '-year step (the median of its yearly values, each the median of its monthly values)' : 'year (the median of its monthly values)'}; values that jump more than the spike limit from both neighbours and likely data-entry errors are left out, and a well needs the record shown under Well rules. The wells are then fitted together so that each is compared only with itself: a robust two-way fit gives every well its own typical level and every ${o.bin > 1 ? 'step' : 'year'} one value, using all wells at once, so wells joining or leaving the record cannot move the line. The line is the change since the first plotted ${o.bin > 1 ? 'step' : 'year'}; ${o.bin > 1 ? 'steps' : 'years'} with fewer than ${o.minN} wells are left empty and nothing is interpolated. ${o.cellKm ? `Wells in the same ${o.cellKm} km cell share one vote each year. ` : ''}The shaded band is the 95% bootstrap range of the median, from resampling groups of nearby wells${state.showIqr ? '; the dotted band holds the middle half of the wells' : ''}. Trends are Theil–Sen slopes with Mann–Kendall tests (p values are corrected for neighbouring years being alike when there are 8 or more years).</p>
     <div class="r-foot">Data: NM Unified Water Data API (NMBGMR, USGS, OSE and other agencies)${state.valueMode === 'elevation' ? '; elevations NAVD 88 (NGVD 29 converted with NOAA VERTCON) or USGS 3DEP' : ''}.${o.bin === 5 ? ' Five-year steps follow Myers (2022), USGS OFR 2022-1008.' : ''} NM Hydrograph Explorer, ${escHtml(location.href.split('#')[0])}</div>`;
   if(wasTheme === 'dark'){ applyTheme('dark'); renderChart(); }
   if(wasWells) setView('wells');
@@ -7840,7 +7935,7 @@ function hxAqUnitName(u){ if(!u || u === 'aq:none') return 'Outside the mapped a
 var hxAqArea = {key: null, map: null};
 function hxAqUnitAreas(maps){
   const sel = state.areaSelection, sites = maps.map(m => m._s).filter(s => s != null);
-  const key = (sel ? (sel.type || '') + '|' + (sel.label || '') : 'w:' + [...new Set(sites)].sort((a, b) => a - b).join(','));
+  const key = (sel ? (sel.type || '') + '|' + (sel.key || sel.label || '') : 'w:' + [...new Set(sites)].sort((a, b) => a - b).join(','));
   if(hxAqArea.key === key && hxAqArea.map) return hxAqArea.map;
   const out = new Map(), step = 0.02, cx = Math.cos(34.4 * Math.PI / 180), cellKm2 = (step * 111.32 * cx) * (step * 110.57);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -8568,7 +8663,7 @@ async function hxAreaSummary(res){
     const d = med[Lx] - med[F], rise = depth ? -d : d; num.change = {from: yrs[F], to: yrs[Lx], riseFt: Math.round(rise * 10) / 10};
     const ct = res.compTrend, ss = res.slopeStats;
     S.push(`From ${state.waterYear ? 'water year ' : ''}${yrs[F]} to ${yrs[Lx]} the composite of ${q.length.toLocaleString()} wells ${Math.abs(rise) < 0.5 ? 'stayed within half a foot of its starting level' : (rise < 0 ? 'fell' : 'rose') + ' ' + hxFmt(Math.abs(rise), 1) + ' ft'}` +
-      (ct ? `; its trend is ${hxFmt(Math.abs(ct.slope), 2)} ft/yr ${(depth ? ct.slope > 0 : ct.slope < 0) ? 'downward' : 'upward'} (Theil–Sen, Mann–Kendall p = ${ct.p.toFixed(3)}, optimistic because yearly values are autocorrelated)` : '') +
+      (ct ? `; its trend is ${hxFmt(Math.abs(ct.slope), 2)} ft/yr ${(depth ? ct.slope > 0 : ct.slope < 0) ? 'downward' : 'upward'} (Theil–Sen, Mann–Kendall p = ${ct.p.toFixed(3)}, corrected for neighbouring years being alike when there are 8 or more years)` : '') +
       (ss ? `, and ${ss.falling} of ${ss.n} wells have falling levels` : '') + '.');
     if(ct) num.trendFtYr = Math.round((depth ? -ct.slope : ct.slope) * 100) / 100;
     refs.add('Helsel et al. 2020');

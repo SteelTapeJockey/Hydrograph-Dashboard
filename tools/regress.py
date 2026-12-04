@@ -307,7 +307,47 @@ with sync_playwright() as p:
     check('duplicates by position: wells with different depths are never merged (even with matching water levels), the same depth with readings that disagree stays separate, and a pair with one depth missing and agreeing readings is merged', all(kp.values()), kp)
     dr = pg9.evaluate("() => { const r = __hx.dupRows(); return {n: r.length, head: r[0].join(','), first: r[1] && r[1].length}; }")
     check('duplicates by position: the CSV lists the merged pairs with the reason', dr['n'] > 450 and 'why_the_same_well' in dr['head'] and 'merged_into_well_id' in dr['head'], dr)
+    # 22. rules shared with the other NM water apps (nm-water-methods.js), 2026-12-02 review of the cross-app methods check
+    sm = pg9.evaluate("""() => { const q = ['Site was being pumped', 'Site had been pumped recently', 'Water was cascading', 'Water level not affected by status', 'Static', 'Other', null].map(x => NMW.isDisturbed(x));
+      const x = Array.from({length: 20}, (_, i) => 2000 + i), curved = x.map((_, i) => 30 + 0.05 * i * i), a = NMW.mannKendall(curved), b = NMW.mannKendall(curved, x), few = [1, 2, 3, 4, 5, 6, 7].map(v => v + 0.1 * (v % 2));
+      return {version: NMW.version, q, readQ: __hx.state.readQ, box: document.getElementById('rq-nodist').checked, pA: a.p, pB: b.p, fB: b.f, fFew: NMW.mannKendall(few, few.map((_, i) => i)).f, rising: NMW.risingRate(2.5), wy: NMW.waterYear(2019, 10), winter: [10, 11, 2, 3].map(NMW.isWinter), no3: NMW.no3ToN(44.27)}; }""")
+    check('shared rules: disturbed readings are left out by default (box ticked), the qualifier rule exempts "not affected", the trend test corrects for neighbouring years being alike (not with fewer than 8 years), rates are + = rising, winter is Nov-Feb',
+          sm['version'] == '1.0.0' and sm['q'] == [True, True, True, False, False, True, False] and sm['readQ']['noDisturbed'] is True and sm['box'] is True and sm['pB'] > sm['pA'] and sm['fB'] > 1 and sm['fFew'] == 1 and sm['rising'] == -2.5 and sm['wy'] == 2020 and sm['winter'] == [False, True, True, False] and sm['no3'] == 10, sm)
+    doc = {'version': 1, 'methods': '1.0.0', 'collections': {
+        'nm_nitrate_summary': {'fields': ['source', 'id', 'latest_value'], 'rows': [['NMBGMR', 'TEST-1', 4.11]]},
+        'nm_water_type': {'fields': ['source', 'id', 'water_type', 'charge_balance_pct'], 'rows': [['NMBGMR', 'TEST-1', 'Ca-HCO3', 2.5]]}}}
+    WQ = '**/NM-Water-Chemistry-Explorer/data/wq-corrected.json'
+    pg9.route(WQ, lambda r: r.fulfill(status=404, body='not found'))
+    w1 = pg9.evaluate("""async () => { const r = await __hx.wqRowFor('nm_water_type', 'NMBGMR', 'TEST-1'); return {r, ok: __hx.wqOk()}; }""")
+    pg9.unroute(WQ); pg9.evaluate("() => __hx.wqReset()")
+    pg9.route(WQ, lambda r: r.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(doc)))
+    w2 = pg9.evaluate("""async () => { const hit = await __hx.wqRowFor('nm_water_type', 'NMBGMR', 'TEST-1'), miss = await __hx.wqRowFor('nm_water_type', 'NMBGMR', 'NOPE'), other = await __hx.wqRowFor('nm_hardness', 'NMBGMR', 'TEST-1'),
+      f = await __hx.wqFeatures('nm_nitrate_summary', 'source,id,latest_value'); return {hit, miss: miss === undefined, other, n: f.length, v: f[0] && f[0].properties.latest_value, ok: __hx.wqOk()}; }""")
+    check('shared rules, chemistry: when the Chemistry Explorer file can be read the layers, filters and popups use its rows (a well without a row shows none; collections it does not cover stay with the API); when it cannot, the API rows are used',
+          w1['r'] is None and w1['ok'] is False and w2['hit'] and w2['hit']['water_type'] == 'Ca-HCO3' and w2['miss'] and w2['other'] is None and w2['n'] == 1 and w2['v'] == 4.11 and w2['ok'] is True, [w1, w2])
+    pg9.unroute(WQ)
+    pm = pg9.evaluate("async () => { await __hx.ctxLoad(); const p = __hx.ctx.data.pump, tot = {}; p.pods.forEach(r => r[5].forEach((v, i) => { if(v != null) tot[r[4] + i] = (tot[r[4] + i] || 0) + v; })); const big = p.pods.reduce((m, r) => r[5].reduce((a, v) => v != null && v > a ? v : a, m), 0); return {method: p.method, lo: p.left_out, pods: p.pods.length, big, t2019: Math.round(tot[2019] || 0)}; }")
+    check('pumping context: metered totals are the cleaned totals (flagged readings subtracted, the year kept) with implausible years for the well itself left out; no year over 25,000 AF; 2019 totals roughly 480,000 to 500,000 AF', 'cleaned totals' in pm['method'] and pm['lo'].get('over 10x its median', 0) > 100 and pm['lo'].get('over 3x its median and 2,000 AF', 0) > 20 and pm['big'] <= 25000 and 470000 <= pm['t2019'] <= 510000 and pm['pods'] > 16000, pm)
     pg9.close()
+    # 23. several areas at once (2026-12-04): each pick is added, the wells are those in any area, chips remove one, the link and the project carry them
+    pm1 = open_('#map'); pm1.wait_for_function("() => document.getElementById('county-select').options.length > 10", timeout=120000); pm1.wait_for_timeout(2000)
+    PICK = "(v) => { const e = document.getElementById('county-select'); const o = [...e.options].find(o => o.textContent.trim() === v); e.value = o.value; e.dispatchEvent(new Event('change')); }"
+    CNT = "() => parseInt(document.getElementById('sel-count').textContent.replace(/,/g, ''))"
+    pm1.evaluate(PICK, 'Bernalillo'); pm1.wait_for_timeout(2500); cb = pm1.evaluate(CNT)
+    pm1.evaluate(PICK, 'Sandoval'); pm1.wait_for_timeout(2500); cs = pm1.evaluate(CNT)
+    one = pm1.evaluate("() => __hx.state.areaSelection.type")
+    pm1.check('#area-multi'); pm1.evaluate(PICK, 'Bernalillo'); pm1.wait_for_timeout(3000)
+    mu = pm1.evaluate("() => ({n: parseInt(document.getElementById('sel-count').textContent.replace(/,/g, '')), type: __hx.state.areaSelection.type, parts: __hx.state.areaSelection.parts.length, chips: document.querySelectorAll('#area-chips .chip').length, hash: location.hash})")
+    check('several areas: picking a second county with "Select several areas" on gives the wells of both (the counties do not overlap, so the counts add), two chips, and both in the link', one == 'county' and mu['type'] == 'multi' and mu['parts'] == 2 and mu['chips'] == 2 and mu['n'] == cb + cs and 'Bernalillo' in mu['hash'] and 'Sandoval' in mu['hash'], [cb, cs, one, mu])
+    pm1.click('#area-chips .chip:first-child button'); pm1.wait_for_timeout(2500)
+    back = pm1.evaluate("() => ({n: parseInt(document.getElementById('sel-count').textContent.replace(/,/g, '')), type: __hx.state.areaSelection.type})")
+    check('several areas: removing a chip goes back to one ordinary area with its own count', back['type'] == 'county' and back['n'] in (cb, cs), [back, cb, cs])
+    pm1.evaluate(PICK, 'Sandoval' if back['n'] == cb else 'Bernalillo'); pm1.wait_for_timeout(2500)
+    lk = pm1.evaluate("() => location.hash"); pm1.close()
+    pm2 = open_(lk); pm2.reload(); pm2.wait_for_function(BOOT, timeout=900000); pm2.wait_for_function("() => __hx.state.areaSelection && __hx.state.areaSelection.type === 'multi'", timeout=240000); pm2.wait_for_timeout(3000)
+    rl = pm2.evaluate("() => ({n: parseInt(document.getElementById('sel-count').textContent.replace(/,/g, '')), parts: __hx.state.areaSelection.parts.length, tick: document.getElementById('area-multi').checked})")
+    check('several areas: the link reopens both areas with the box ticked', rl['n'] == cb + cs and rl['parts'] == 2 and rl['tick'], [rl, cb, cs])
+    pm2.close()
     b.close()
 check('no page errors', not errors, errors)
 print(f'\n{len(ok)} passed, {len(fails)} failed'); sys.exit(1 if fails else 0)
