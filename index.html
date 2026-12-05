@@ -385,6 +385,19 @@ button.btn.active{background:var(--accent-soft); border-color:var(--accent); col
 }
 #flags-table button.flags-locate:hover{background:var(--accent-soft);}
 .chip-list{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; min-height:26px;}
+
+/* Find a well (Map screen) */
+#well-find-results{margin-top:6px; max-height:290px; overflow:auto;}
+.wf-r{display:flex; gap:8px; align-items:flex-start; padding:6px 8px; border:1px solid var(--border); border-radius:6px; margin-bottom:4px; cursor:pointer; background:var(--surface-1);}
+.wf-r:hover,.wf-r:focus{border-color:var(--accent); outline:none;}
+.wf-r .wf-t{flex:1; min-width:0;}
+.wf-r .wf-id{font-family:var(--font-mono); font-size:12px; font-weight:600; word-break:break-all;}
+.wf-r .wf-src{font-size:11px; color:var(--muted); margin-left:6px;}
+.wf-r .wf-sub{font-size:11px; color:var(--ink-2); margin-top:2px; line-height:1.35; word-break:break-word;}
+.wf-r .wf-sub b{color:var(--accent);}
+.wf-r button.wf-sel{flex:0 0 auto; padding:3px 9px; font-size:11.5px;}
+.wf-r button.wf-sel.on{background:var(--accent); color:var(--accent-ink);}
+.wf-foot{font-size:11px; color:var(--muted); margin:2px 0 4px;}
 .chip{
   display:flex; align-items:center; gap:5px; padding:4px 6px 4px 10px; border-radius:999px;
   background:var(--accent-soft); color:var(--accent); font-family:var(--font-mono); font-size:11.5px; font-weight:600;
@@ -968,6 +981,12 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
     <!-- SELECT AREA TAB -->
     <div class="tabpanel active" id="tab-select">
       <h3 class="panel-h">Choose wells</h3>
+      <div class="section" id="find-well">
+        <h4>Find a well</h4>
+        <input class="numfield" type="search" id="well-find" placeholder="any well name or ID, e.g. 10S.03W.20.312A" autocomplete="off" spellcheck="false" style="width:100%; font-family:var(--font-ui);" title="Searches every well by its ID, site name, USGS number, NMBGMR ID or alternate ID. Spaces, dots, dashes and capitals do not matter.">
+        <div id="well-find-results" role="listbox" aria-label="Wells found"></div>
+        <p class="hint" id="well-find-hint">Searches every well by any ID or name: the ID this tool uses, the site name (for example <code>10S.03W.20.312A</code>), the USGS number, the NMBGMR ID and any alternate ID. Click a result to zoom there and open its details; <b>Select</b> adds it to your selection.</p>
+      </div>
       <div class="section">
         <h4>Draw or choose an area</h4>
         <div class="btnrow">
@@ -1433,7 +1452,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <button class="icon" id="explain-close" title="Hide this explanation">✕</button>
       </div>
       <div id="comp-banner" style="display:none; margin:0 0 4px; padding:5px 9px; border-left:3px solid #b45309; background:rgba(180,83,9,.10); font-size:12px; color:var(--ink-1);"></div>
-      <div id="wv-bar" class="wells-only"><span class="tlabel">Time step</span><span class="seg" id="wv-step" role="group" aria-label="Time step"><button type="button" data-step="raw" class="active" aria-pressed="true" title="Every reading, fetched from the API for the wells drawn">Raw readings</button><button type="button" data-step="month" aria-pressed="false" title="Mean of the readings in each month">Monthly</button><button type="button" data-step="year" aria-pressed="false" title="Mean of the readings in each year (water years if that option is on)">Annual</button></span><button type="button" class="btn" id="btn-trends" title="Trend of each selected well over the period shown (Theil–Sen slope), sortable, with a CSV">Trend table</button><button type="button" class="btn" id="btn-compare" title="Compare two date ranges: statistics for each and the change between them">Compare periods</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult" title="One small chart per well (or per group), for checking by eye which wells belong together">Small multiples</button><span class="hint" id="wv-step-note"></span></div><div id="comp-bar" class="comp-only"><button type="button" class="btn hx-bar-btn" id="btn-compare-c" title="Compare two periods: the composite's change between them, and each well's change, with A and B shaded on the chart">Compare periods</button><button type="button" class="btn hx-bar-btn" id="btn-influence" title="Leave each well out in turn and see how far the composite moves">Well influence</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult-c" title="One small chart per well or per group in the composite">Small multiples</button><button type="button" class="btn hx-bar-btn" id="btn-report" title="One page with the map, the composite, the method and the statistics, to print or save as PDF">Area report (PDF)</button></div><div id="wv-legend" class="wells-only"></div><div id="wv-row"><div id="chart-box"><canvas id="hydrograph-canvas"></canvas></div><div id="wv-list" class="wells-only"><div id="wv-list-inner"><div id="wv-list-head"><b id="wv-list-title">Wells</b><select id="wv-sort" class="selfield" title="Sort the list"><option value="record">Longest record</option><option value="id">Well ID</option><option value="last">Latest value</option><option value="trend">Trend (falling first)</option><option value="recent">Most recently measured</option></select></div><input id="wv-search" class="selfield" type="search" placeholder="find a well ID" autocomplete="off"><div id="wv-rows"></div><p class="hint" id="wv-list-foot"></p></div></div></div>
+      <div id="wv-bar" class="wells-only"><span class="tlabel">Time step</span><span class="seg" id="wv-step" role="group" aria-label="Time step"><button type="button" data-step="raw" class="active" aria-pressed="true" title="Every reading, fetched from the API for the wells drawn">Raw readings</button><button type="button" data-step="month" aria-pressed="false" title="Mean of the readings in each month">Monthly</button><button type="button" data-step="year" aria-pressed="false" title="Mean of the readings in each year (water years if that option is on)">Annual</button></span><button type="button" class="btn" id="btn-trends" title="Trend of each selected well over the period shown (Theil–Sen slope), sortable, with a CSV">Trend table</button><button type="button" class="btn" id="btn-compare" title="Compare two date ranges: statistics for each and the change between them">Compare periods</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult" title="One small chart per well (or per group), for checking by eye which wells belong together">Small multiples</button><span class="hint" id="wv-step-note"></span></div><div id="comp-bar" class="comp-only"><button type="button" class="btn hx-bar-btn" id="btn-compare-c" title="Compare two periods: the composite's change between them, and each well's change, with A and B shaded on the chart">Compare periods</button><button type="button" class="btn hx-bar-btn" id="btn-influence" title="Leave each well out in turn and see how far the composite moves">Well influence</button><button type="button" class="btn hx-bar-btn" id="btn-smallmult-c" title="One small chart per well or per group in the composite">Small multiples</button><button type="button" class="btn hx-bar-btn" id="btn-report" title="One page with the map, the composite, the method and the statistics, to print or save as PDF">Area report (PDF)</button></div><div id="wv-legend" class="wells-only"></div><div id="wv-row"><div id="chart-box"><canvas id="hydrograph-canvas"></canvas></div><div id="wv-list" class="wells-only"><div id="wv-list-inner"><div id="wv-list-head"><b id="wv-list-title">Wells</b><select id="wv-sort" class="selfield" title="Sort the list"><option value="record">Longest record</option><option value="id">Well ID</option><option value="last">Latest value</option><option value="trend">Trend (falling first)</option><option value="recent">Most recently measured</option></select></div><input id="wv-search" class="selfield" type="search" placeholder="find a well by any name or ID" autocomplete="off"><div id="wv-rows"></div><p class="hint" id="wv-list-foot"></p></div></div></div>
       <div id="comp-strip" style="flex:0 0 112px; position:relative; display:none; border-top:1px dashed var(--border);"><canvas id="comp-canvas"></canvas></div>
       <p class="hint" id="comp-caption" style="display:none; margin:2px 8px 4px; font-size:11.5px;"></p>
       <div id="cov-strip" style="flex:0 0 70px; position:relative; display:none; border-top:1px dashed var(--border);"><canvas id="cov-canvas"></canvas></div>
@@ -1518,7 +1537,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
 
       <h3 id="h-start">Quick start</h3>
       <ol>
-        <li><b>Select wells</b> (Map screen, left panel): a county, OSE groundwater basin, HUC-8 or HUC-10, an aquifer area, an NMBGMR groundwater-summary (GWFS) region or sub-region, a drawn polygon, or clicked wells. Tick <b>Select several areas</b> to add more than one: every pick (from a list, or by clicking the map) is added, shapes can be mixed in, and the wells are those inside any of them. The chips under the tick box remove one area at a time.</li>
+        <li><b>Select wells</b> (Map screen, left panel): type any well name or ID into <b>Find a well</b> to zoom to it and add it, or choose a county, OSE groundwater basin, HUC-8 or HUC-10, an aquifer area, an NMBGMR groundwater-summary (GWFS) region or sub-region, a drawn polygon, or clicked wells. Tick <b>Select several areas</b> to add more than one: every pick (from a list, or by clicking the map) is added, shapes can be mixed in, and the wells are those inside any of them. The chips under the tick box remove one area at a time.</li>
         <li><b>Filter</b> (Hydrographs screen, and the hydrograph side of Side by side: the Data filters section under the stats, with the Period below it): source, depth, period of record, aquifer, reading quality and so on. The Map screen is only for choosing the area or wells.</li>
         <li><b>Look at the wells</b> ("View hydrographs" on the map, or the Hydrographs screen at the top; Wells view is the default): each selected well's readings (raw, monthly or annual), with a list of the wells beside the chart.</li>
         <li><b>Build a composite</b> (Composite tab, optional): one hydrograph for the selection, with the number of wells behind each year as grey bars. Its method, minimum wells per year and record rules are in the panel beside the chart.</li>
@@ -1539,7 +1558,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         <li><b>Colour:</b> each well its own colour, or by the "Group by" setting (well depth, depth to water, formation, aquifer, extent, study area, source). Hydrograph clusters are built from the composite, so they show in the Composite tab only.</li>
         <li><b>What is hidden by default:</b> readings the agency qualified as pumping or affected are left out (untick "Exclude pumping / affected readings" in Reading quality to keep them). Readings flagged as likely data-entry errors are drawn and marked with a red × (the composite leaves them out; "Wells view: hide flagged readings too" in Data quality hides them here as well). No other reading-quality filter is on until you set one, readings from every agency at the same well are merged in, and readings added from reports, files and Ocotillo are included. Only readings that can't be placed (dates in the future or before 1800, non-numeric values) are dropped.</li>
         <li><b>How many:</b> up to "Max. wells to draw" (Display, default 500) are drawn, the wells with the most monthly values first. The list beside the chart has every selected well with readings, including those not drawn (Card opens any of them), and the readings download covers every selected well.</li>
-        <li><b>The list:</b> source, first and last year, months of data, latest value and the well's own trend (Theil–Sen slope of its yearly values, + = rising). Sort it, search it, click a row to find the well on the map, or open its <b>Card</b>. Untick <b>use</b> to leave a well out of the composite; it stays drawn here, grey and dashed.</li>
+        <li><b>The list:</b> source, first and last year, months of data, latest value and the well's own trend (Theil–Sen slope of its yearly values, + = rising). Sort it, search it (by any ID or site name), click a row to find the well on the map, or open its <b>Card</b>. Untick <b>use</b> to leave a well out of the composite; it stays drawn here, grey and dashed.</li>
         <li><b>Precision:</b> depth to water is kept to 0.01 ft. Readings are rounded to 0.01 ft as they are loaded, so two copies of one reading that differ only past the second decimal count once. The readings download keeps the API's value as served (parameter_value) and adds depth_to_water_ft, rounded to 0.01 ft.</li>
         <li><b>Exports:</b> "Download readings" gives every reading the API has for every selected well (not only those drawn, and whatever the period, season or quality settings), with site metadata. "Export chart data" gives the points as plotted at the current time step (raw readings include their date, time, qualifier, approval and where each came from). "Export image" saves the chart with a title block.</li>
       </ul>
@@ -6350,7 +6369,7 @@ function wvRenderList(){
   const rows = (wv.all && wv.all.length ? wv.all.map(w => drawnBy.get(w.site) || w) : drawnRows);
   title.textContent = rows.length ? `Wells (${rows.length.toLocaleString()})` : 'Wells'; title.title = `${rows.length} selected wells with readings; ${drawnRows.length} drawn`;
   const q = wv.q.trim().toLowerCase();
-  let list = q ? rows.filter(w => String(SITES[w.site][0]).toLowerCase().includes(q) || String(nmbgmrIdOf(w.site) || '').toLowerCase().includes(q)) : rows.slice();
+  let list = q ? rows.filter(w => String(SITES[w.site][0]).toLowerCase().includes(q) || String(nmbgmrIdOf(w.site) || '').toLowerCase().includes(q) || wfHas(w.site, q)) : rows.slice();
   const id = w => String(SITES[w.site][0]);
   const monN = new Map((wv.all || []).map(w => [w.site, w.pts.length]));   // months of record (ranks drawn and undrawn wells alike)
   const sorters = {
@@ -6372,7 +6391,7 @@ function wvRenderList(){
     const short = drawn ? WV_STEP[wv.stepUsed || 'month'].short : 'mo';
     return `<div class="wv-r${s === state.chartHighlightSite ? ' sel' : ''}${excl ? ' excl' : ''}${drawn ? '' : ' undrawn'}" data-s="${s}"${drawn ? '' : ' title="Not drawn (over the &quot;Max. wells to draw&quot; limit in Display); Card opens its own hydrograph"'}>` +
       `<span class="wv-sw" style="background:${!drawn ? 'transparent' : excl ? '#9aa39a' : w.color}"></span>` +
-      `<span class="wv-id" title="${escHtml(shownId + (src ? ' · ' + src : ''))}">${escHtml(shownId)}</span>` +
+      `<span class="wv-id" title="${escHtml(shownId + (src ? ' · ' + src : '') + (WFIND && WFIND.metaF && wfNameOf(s) && wfNameOf(s) !== String(r[0]) ? ' · site name ' + wfNameOf(s) : ''))}">${escHtml(shownId)}</span>` +
       `<span class="wv-acts"><button type="button" data-act="card" title="Open this well's own hydrograph, with CSV / GeoJSON / image export">Card</button>` +
       `<label title="Unticked wells are left out of the composite (and drawn grey and dashed here)"><input type="checkbox" data-act="use"${excl ? '' : ' checked'}>use</label></span>` +
       `<span class="wv-meta">${escHtml(src)} · ${w.first.year}–${w.last.year} · ${w.pts.length.toLocaleString()} ${short}${drawn ? '' : ' \u00b7 not drawn'}` +
@@ -6449,7 +6468,7 @@ function setView(v){
     document.querySelectorAll('#wv-step button').forEach(x => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     renderChart();
   }));
-  document.getElementById('wv-search').addEventListener('input', e => { wv.q = e.target.value; wvRenderList(); });
+  document.getElementById('wv-search').addEventListener('input', e => { wv.q = e.target.value; if(WFIND.meta === 'idle') wfLoadMeta().then(() => wvRenderList()); wvRenderList(); });
   document.getElementById('wv-rows').addEventListener('click', e => {
     const row = e.target.closest('.wv-r'); if(!row) return;
     const s = +row.dataset.s, act = e.target.dataset && e.target.dataset.act;
@@ -10428,6 +10447,136 @@ function wdCard(s){
   WD.card = s; wdRender(s, box, {card: true, isCurrent: () => WD.card === s});
 }
 window.__hx = Object.assign(window.__hx || {}, {wdOpen, wdLoad, wdConstruction: (s) => wdLoad(s).then(L => wdConstruction(s, L)), wdClose, siteOf: k => hxuSite(k), siteId: s => SITES[s][0], openCard: s => openSingleWell(s)});
+
+// ---- Find a well: search every well by any name or ID --------------------------------------------------------------------
+// One index over all wells. Fields searched: the ID this tool uses (Well ID), the USGS site number, the NMBGMR ID the well
+// shares with another agency (and its alternate ID), and, from nm-site-metadata.json (fetched the first time a search box is
+// used), the API's own site name and alternate ID. Case, spaces, dots and dashes are ignored, so "10s 03w 20 312a" finds
+// 10S.03W.20.312A. Used by the Find a well box (Map screen) and by the search box above the Wells list.
+var WFIND = {metaF: null, fields: null, stamp: '', meta: 'idle', ring: null, ringTimer: null, hits: [], shown: []};
+const wfNorm = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, '');
+function wfAdd(f, label, text){ if(text == null || text === '') return; const n = wfNorm(text); if(n && !f.some(x => x[2] === n)) f.push([label, String(text), n]); }
+function wfEnsure(){
+  const stamp = nmbgmrOfOther.size + '|' + (WFIND.metaF ? 1 : 0);
+  if(WFIND.fields && WFIND.stamp === stamp) return;
+  const F = new Array(NSITES);
+  for(let s = 0; s < NSITES; s++){
+    const r = SITES[s], f = [], m = WFIND.metaF && WFIND.metaF[s];
+    wfAdd(f, 'Well ID', r[0]);
+    if(m) m.forEach(x => wfAdd(f, x[0], x[1]));
+    wfAdd(f, 'USGS site no.', r[11]);
+    const nm = nmbgmrOfOther.get(s); if(nm){ wfAdd(f, 'NMBGMR site ID (same well)', nm.id); wfAdd(f, 'NMBGMR alternate ID', nm.alt); }
+    F[s] = f;
+  }
+  WFIND.fields = F; WFIND.stamp = stamp;
+}
+// the site names and alternate IDs from the API's site table
+function wfLoadMeta(){
+  if(WFIND.meta !== 'idle') return WFIND.p;
+  WFIND.meta = 'loading'; wfStatus();
+  WFIND.p = (async () => {
+    try{
+      const meta = await rawEnsureLoaded(); if(!meta) throw new Error('no site table');
+      const head = parseCsv(meta.R.sites_header.replace(/\r$/, ''))[0] || [];
+      const iS = head.indexOf('source'), iI = head.indexOf('id'), iN = head.indexOf('name'), iU = head.indexOf('usgs_site_id'), iA = head.indexOf('alternate_site_id');
+      if(iS < 0 || iI < 0) throw new Error('unexpected site table');
+      const rows = parseCsv(rawInflate(meta.R.sites)), key = new Map();
+      for(let s = 0; s < NSITES; s++) key.set(rawWellKey(s), s);
+      const M = new Array(NSITES);
+      rows.forEach(v => { const s = key.get(v[iS] + '\u0001' + v[iI]); if(s == null) return; const f = [];
+        if(iN >= 0 && v[iN]) f.push(['Site name', v[iN]]); if(iU >= 0 && v[iU]) f.push(['USGS site no.', v[iU]]); if(iA >= 0 && v[iA]) f.push(['Alternate ID', v[iA]]);
+        if(f.length) M[s] = f; });
+      WFIND.metaF = M; WFIND.meta = 'ready';
+    }catch(e){ WFIND.meta = 'failed'; }
+    WFIND.fields = null; wfStatus();
+  })();
+  return WFIND.p;
+}
+function wfStatus(){
+  const h = document.getElementById('well-find-hint'); if(!h) return;
+  if(WFIND.hint0 == null) WFIND.hint0 = h.innerHTML;
+  if(WFIND.meta === 'ready' || WFIND.meta === 'idle') h.innerHTML = WFIND.hint0;
+  else if(WFIND.meta === 'loading') h.innerHTML = 'Loading the site names… IDs already work.';
+  else if(WFIND.meta === 'failed') h.innerHTML = '<b>Site names are not available</b> (<code>nm-site-metadata.json</code> is not next to the page), so only IDs are searched.';
+}
+// every well that matches, best first: [score (0 exact, 1 starts with, 2 contains), field index, site]
+function wfSearch(q){
+  const nq = wfNorm(q); if(nq.length < 2) return [];
+  wfEnsure();
+  const hits = [];
+  for(let s = 0; s < NSITES; s++){
+    const f = WFIND.fields[s]; let best = 9, bi = -1;
+    for(let i = 0; i < f.length; i++){ const p = f[i][2].indexOf(nq); if(p < 0) continue; const sc = f[i][2] === nq ? 0 : (p === 0 ? 1 : 2); if(sc < best){ best = sc; bi = i; if(sc === 0) break; } }
+    if(bi >= 0) hits.push([best, bi, s]);
+  }
+  hits.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (SITES[b[2]][5] || 0) - (SITES[a[2]][5] || 0) || a[2] - b[2]);
+  return hits;
+}
+// does one well match a typed query (the Wells list box)?
+function wfHas(s, q){
+  const nq = wfNorm(q); if(!nq) return true;
+  wfEnsure();
+  return WFIND.fields[s].some(x => x[2].indexOf(nq) >= 0);
+}
+function wfNameOf(s){ wfEnsure(); const f = WFIND.fields[s].find(x => x[0] === 'Site name'); return f ? f[1] : ''; }
+function wfRow(h, nq){
+  const s = h[2], r = SITES[s], f = WFIND.fields[s], src = r[3] >= 0 ? SOURCES[r[3]] : '';
+  const others = f.slice(1).map((x, i) => (i + 1 === h[1] ? '<b>' : '') + escHtml(x[0] + ': ' + x[1]) + (i + 1 === h[1] ? '</b>' : ''));
+  const rec = (r[6] ? r[6] + '–' + r[7] : '') + (r[5] ? (r[6] ? ' · ' : '') + r[5].toLocaleString() + ' readings' : 'no readings');
+  const on = state.clickSelectedSites.has(s);
+  return `<div class="wf-r" data-s="${s}" role="option" tabindex="0"><div class="wf-t"><span class="wf-id">${h[1] === 0 ? '<b>' + escHtml(f[0][1]) + '</b>' : escHtml(f[0][1])}</span><span class="wf-src">${escHtml(src)}</span>` +
+    `<div class="wf-sub">${others.length ? others.join(' · ') + '<br>' : ''}${escHtml(rec)}${(r[1] == null || r[2] == null) ? ' · no location' : ''}</div></div>` +
+    `<button type="button" class="btn wf-sel${on ? ' on' : ''}" data-s="${s}" title="${on ? 'Remove this well from your selection' : 'Add this well to your selection'}">${on ? 'Selected ✓' : 'Select'}</button></div>`;
+}
+const WF_SHOW = 25;
+function wfRender(){
+  const inp = document.getElementById('well-find'), box = document.getElementById('well-find-results'); if(!inp || !box) return;
+  const q = inp.value, nq = wfNorm(q);
+  if(nq.length < 2){ box.innerHTML = nq.length ? '<div class="wf-foot">Keep typing (two characters or more).</div>' : ''; WFIND.hits = []; return; }
+  const hits = wfSearch(q); WFIND.hits = hits;
+  const note = WFIND.meta === 'loading' ? ' Site names are still loading.' : '';
+  box.innerHTML = hits.length
+    ? hits.slice(0, WF_SHOW).map(h => wfRow(h, nq)).join('') + `<div class="wf-foot">${hits.length.toLocaleString()} well${hits.length === 1 ? '' : 's'} match${hits.length === 1 ? 'es' : ''}${hits.length > WF_SHOW ? '; the best ' + WF_SHOW + ' are shown, type more to narrow' : ''}.${note}</div>`
+    : `<div class="wf-foot">No well matches “${escHtml(q.trim())}”.${note}</div>`;
+}
+function wfRing(s){
+  try{ if(WFIND.ring){ map.removeLayer(WFIND.ring); WFIND.ring = null; } clearTimeout(WFIND.ringTimer); }catch(e){}
+  const r = SITES[s]; if(r[1] == null || r[2] == null) return;
+  const m = markers[s], ll = m ? m.getLatLng() : L.latLng(r[2], r[1]);
+  WFIND.ring = L.circleMarker(ll, {pane: 'multiPane', radius: 15, weight: 3, color: '#e0455c', fillOpacity: 0, interactive: false}).addTo(map);
+  WFIND.ringTimer = setTimeout(() => { try{ if(WFIND.ring){ map.removeLayer(WFIND.ring); WFIND.ring = null; } }catch(e){} }, 20000);
+}
+function wfGo(s){
+  const r = SITES[s];
+  if(r[1] != null && r[2] != null) map.flyTo([r[2], r[1]], Math.max(map.getZoom(), 14), {duration: 0.6});
+  wfRing(s);
+  setTimeout(() => { wdOpen(s); }, r[1] != null ? 650 : 0);
+}
+(function wfWire(){
+  const inp = document.getElementById('well-find'), box = document.getElementById('well-find-results'); if(!inp || !box) return;
+  let t = null;
+  const kick = () => { if(WFIND.meta === 'idle') wfLoadMeta().then(() => { if(document.getElementById('well-find').value) wfRender(); }); };
+  inp.addEventListener('focus', kick);
+  inp.addEventListener('input', () => { kick(); clearTimeout(t); t = setTimeout(wfRender, 120); });
+  inp.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(t); wfRender(); if(WFIND.hits.length) wfGo(WFIND.hits[0][2]); }
+    else if(e.key === 'Escape'){ inp.value = ''; wfRender(); }
+    else if(e.key === 'ArrowDown'){ const f = box.querySelector('.wf-r'); if(f){ e.preventDefault(); f.focus(); } }
+  });
+  box.addEventListener('keydown', e => {
+    const row = e.target.closest && e.target.closest('.wf-r'); if(!row) return;
+    if(e.key === 'Enter' && e.target === row){ e.preventDefault(); wfGo(+row.dataset.s); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); const n = row.nextElementSibling; if(n && n.classList.contains('wf-r')) n.focus(); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); const p = row.previousElementSibling; if(p && p.classList.contains('wf-r')) p.focus(); else inp.focus(); }
+  });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.wf-sel'), row = e.target.closest('.wf-r'); if(!row) return;
+    const s = +row.dataset.s;
+    if(b){ if(state.clickSelectedSites.has(s)) state.clickSelectedSites.delete(s); else state.clickSelectedSites.add(s); recomputeActiveSet(); wfRender(); if(WD.cur === s) wdOpen(s); return; }
+    wfGo(s);
+  });
+})();
+Object.assign(window.__hx, {wfSearch: q => wfSearch(q).map(h => ({site: h[2], id: SITES[h[2]][0], score: h[0], field: WFIND.fields[h[2]][h[1]][0]})), wfLoadMeta, wfMeta: () => WFIND.meta, wfNameOf, wfGo});
 
 
 // ---- NMBGMR Ocotillo: actively monitored wells (filter) and map layers (AEM and AMP project areas, springs) ---------------
