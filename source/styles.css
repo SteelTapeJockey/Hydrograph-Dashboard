@@ -374,6 +374,31 @@ button.btn.active{background:var(--accent-soft); border-color:var(--accent); col
 }
 #flags-table button.flags-locate:hover{background:var(--accent-soft);}
 .chip-list{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; min-height:26px;}
+
+/* Choose location (Map screen): Area filters and Location filters */
+details.loc-group{border-top:2px solid var(--border); padding-top:6px; margin-top:10px;}
+details.loc-group > summary{cursor:pointer; font-weight:700; font-size:14px; color:var(--accent); padding:4px 0; list-style:none;}
+details.loc-group > summary::-webkit-details-marker{display:none;}
+details.loc-group > summary::before{content:"\25BE"; display:inline-block; width:16px; color:var(--muted);}
+details.loc-group:not([open]) > summary::before{content:"\25B8";}
+.grp-sub{font-size:12px; color:var(--muted); margin:2px 0 8px; line-height:1.4;}
+.loc-radius{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:8px; font-size:12.5px;}
+.loc-radius input.numfield{width:64px;}
+.loc-radius select.selfield{width:auto;}
+#loc-results{margin-top:6px; max-height:420px; overflow:auto;}
+.loc-gh{font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:8px 0 4px;}
+.loc-gh span{font-weight:600; color:var(--ink-2);} .loc-gh em{font-weight:400; text-transform:none; letter-spacing:0; font-style:normal; margin-left:4px;}
+.loc-note{font-size:11.5px; color:var(--muted); margin:2px 0 6px;}
+.loc-r{display:flex; gap:8px; align-items:flex-start; padding:6px 8px; border:1px solid var(--border); border-radius:6px; margin-bottom:4px; cursor:pointer; background:var(--surface-1);}
+.loc-r:hover,.loc-r:focus{border-color:var(--accent); outline:none;}
+.loc-r .loc-t{flex:1; min-width:0;}
+.loc-r .loc-id{font-size:12.5px; font-weight:600; word-break:break-word;}
+.loc-r .loc-id.mono{font-family:var(--font-mono); font-size:12px; word-break:break-all;}
+.loc-r .loc-src{font-size:11px; color:var(--muted); margin-left:6px;}
+.loc-r .loc-sub{font-size:11px; color:var(--ink-2); margin-top:2px; line-height:1.35; word-break:break-word;}
+.loc-r .loc-sub b{color:var(--accent);}
+.loc-r button.loc-act{flex:0 0 auto; padding:3px 9px; font-size:11.5px; max-width:130px; text-align:center;}
+.loc-r button.loc-act.on{background:var(--accent); color:var(--accent-ink);}
 .chip{
   display:flex; align-items:center; gap:5px; padding:4px 6px 4px 10px; border-radius:999px;
   background:var(--accent-soft); color:var(--accent); font-family:var(--font-mono); font-size:11.5px; font-weight:600;

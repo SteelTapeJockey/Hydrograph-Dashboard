@@ -386,18 +386,30 @@ button.btn.active{background:var(--accent-soft); border-color:var(--accent); col
 #flags-table button.flags-locate:hover{background:var(--accent-soft);}
 .chip-list{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; min-height:26px;}
 
-/* Find a well (Map screen) */
-#well-find-results{margin-top:6px; max-height:290px; overflow:auto;}
-.wf-r{display:flex; gap:8px; align-items:flex-start; padding:6px 8px; border:1px solid var(--border); border-radius:6px; margin-bottom:4px; cursor:pointer; background:var(--surface-1);}
-.wf-r:hover,.wf-r:focus{border-color:var(--accent); outline:none;}
-.wf-r .wf-t{flex:1; min-width:0;}
-.wf-r .wf-id{font-family:var(--font-mono); font-size:12px; font-weight:600; word-break:break-all;}
-.wf-r .wf-src{font-size:11px; color:var(--muted); margin-left:6px;}
-.wf-r .wf-sub{font-size:11px; color:var(--ink-2); margin-top:2px; line-height:1.35; word-break:break-word;}
-.wf-r .wf-sub b{color:var(--accent);}
-.wf-r button.wf-sel{flex:0 0 auto; padding:3px 9px; font-size:11.5px;}
-.wf-r button.wf-sel.on{background:var(--accent); color:var(--accent-ink);}
-.wf-foot{font-size:11px; color:var(--muted); margin:2px 0 4px;}
+/* Choose location (Map screen): Area filters and Location filters */
+details.loc-group{border-top:2px solid var(--border); padding-top:6px; margin-top:10px;}
+details.loc-group > summary{cursor:pointer; font-weight:700; font-size:14px; color:var(--accent); padding:4px 0; list-style:none;}
+details.loc-group > summary::-webkit-details-marker{display:none;}
+details.loc-group > summary::before{content:"\25BE"; display:inline-block; width:16px; color:var(--muted);}
+details.loc-group:not([open]) > summary::before{content:"\25B8";}
+.grp-sub{font-size:12px; color:var(--muted); margin:2px 0 8px; line-height:1.4;}
+.loc-radius{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:8px; font-size:12.5px;}
+.loc-radius input.numfield{width:64px;}
+.loc-radius select.selfield{width:auto;}
+#loc-results{margin-top:6px; max-height:420px; overflow:auto;}
+.loc-gh{font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:8px 0 4px;}
+.loc-gh span{font-weight:600; color:var(--ink-2);} .loc-gh em{font-weight:400; text-transform:none; letter-spacing:0; font-style:normal; margin-left:4px;}
+.loc-note{font-size:11.5px; color:var(--muted); margin:2px 0 6px;}
+.loc-r{display:flex; gap:8px; align-items:flex-start; padding:6px 8px; border:1px solid var(--border); border-radius:6px; margin-bottom:4px; cursor:pointer; background:var(--surface-1);}
+.loc-r:hover,.loc-r:focus{border-color:var(--accent); outline:none;}
+.loc-r .loc-t{flex:1; min-width:0;}
+.loc-r .loc-id{font-size:12.5px; font-weight:600; word-break:break-word;}
+.loc-r .loc-id.mono{font-family:var(--font-mono); font-size:12px; word-break:break-all;}
+.loc-r .loc-src{font-size:11px; color:var(--muted); margin-left:6px;}
+.loc-r .loc-sub{font-size:11px; color:var(--ink-2); margin-top:2px; line-height:1.35; word-break:break-word;}
+.loc-r .loc-sub b{color:var(--accent);}
+.loc-r button.loc-act{flex:0 0 auto; padding:3px 9px; font-size:11.5px; max-width:130px; text-align:center;}
+.loc-r button.loc-act.on{background:var(--accent); color:var(--accent-ink);}
 .chip{
   display:flex; align-items:center; gap:5px; padding:4px 6px 4px 10px; border-radius:999px;
   background:var(--accent-soft); color:var(--accent); font-family:var(--font-mono); font-size:11.5px; font-weight:600;
@@ -980,13 +992,10 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
 
     <!-- SELECT AREA TAB -->
     <div class="tabpanel active" id="tab-select">
-      <h3 class="panel-h">Choose wells</h3>
-      <div class="section" id="find-well">
-        <h4>Find a well</h4>
-        <input class="numfield" type="search" id="well-find" placeholder="any well name or ID, e.g. 10S.03W.20.312A" autocomplete="off" spellcheck="false" style="width:100%; font-family:var(--font-ui);" title="Searches every well by its ID, site name, USGS number, NMBGMR ID or alternate ID. Spaces, dots, dashes and capitals do not matter.">
-        <div id="well-find-results" role="listbox" aria-label="Wells found"></div>
-        <p class="hint" id="well-find-hint">Searches every well by any ID or name: the ID this tool uses, the site name (for example <code>10S.03W.20.312A</code>), the USGS number, the NMBGMR ID and any alternate ID. Click a result to zoom there and open its details; <b>Select</b> adds it to your selection.</p>
-      </div>
+      <h3 class="panel-h">Choose location</h3>
+      <details class="loc-group" id="grp-area" open>
+        <summary>Area filters</summary>
+        <p class="grp-sub">Pick the wells inside a county, basin, watershed, aquifer, study area or a shape you draw or upload. Several can be combined.</p>
       <div class="section">
         <h4>Draw or choose an area</h4>
         <div class="btnrow">
@@ -1051,6 +1060,18 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
         </select>
         <p class="hint" id="gwfs-hint">NMBGMR's regional groundwater-summary boundaries: 10 regions, 6 of them divided into sub-regions (20 in all). Pick a region, then optionally one of its sub-regions.</p>
       </div>
+      </details>
+      <details class="loc-group" id="grp-loc" open>
+        <summary>Location filters</summary>
+        <p class="grp-sub">Go to a place, address, well, OSE POD or water system, then pick the wells around it or inside it.</p>
+        <div class="section" id="find-loc">
+          <input class="numfield" type="search" id="loc-find" placeholder="address, city, well name or ID, OSE POD, water system" autocomplete="off" spellcheck="false" style="width:100%; font-family:var(--font-ui);" title="Searches wells (every ID and site name), OSE well PODs, public water systems, cities and towns, addresses and places, and latitude, longitude pairs.">
+          <div class="loc-radius"><span>Wells within</span> <input class="numfield" type="number" id="loc-radius" value="1" min="0.1" max="50" step="0.5" aria-label="Radius"> <select class="selfield" id="loc-unit" aria-label="Radius unit"><option value="mi" selected>miles</option><option value="km">km</option></select> <span>of a result</span></div>
+          <div id="loc-results" role="listbox" aria-label="Locations found"></div>
+          <p class="hint" id="loc-hint">Type an address, a city or town, a well name or ID (for example <code>10S.03W.20.312A</code> or <code>QY-0532</code>), an OSE POD number (<code>RG-12345</code>), a public water system name or its NM number, or a latitude and longitude. Click a result to zoom there. <b>Wells within</b> picks the wells inside the radius above; a city's <b>Wells inside</b> uses its limits. Both work with <b>Select several areas</b>, and a well's <b>Select</b> adds just that well.</p>
+          <p class="hint">Well IDs, site names and water systems are searched on this page. What you type is also sent to the NM OSE (POD numbers), the US Census (city limits) and Esri (addresses and places).</p>
+        </div>
+      </details>
       <div class="section">
         <h4>Selection</h4>
         <div id="selection-summary">
@@ -1537,7 +1558,7 @@ body.wd-open:not([data-screen="charts"]) #basemap-control, body.wd-open:not([dat
 
       <h3 id="h-start">Quick start</h3>
       <ol>
-        <li><b>Select wells</b> (Map screen, left panel): type any well name or ID into <b>Find a well</b> to zoom to it and add it, or choose a county, OSE groundwater basin, HUC-8 or HUC-10, an aquifer area, an NMBGMR groundwater-summary (GWFS) region or sub-region, a drawn polygon, or clicked wells. Tick <b>Select several areas</b> to add more than one: every pick (from a list, or by clicking the map) is added, shapes can be mixed in, and the wells are those inside any of them. The chips under the tick box remove one area at a time.</li>
+        <li><b>Select wells</b> (Map screen, left panel): use <b>Location filters</b> (address, city, well name or ID, OSE POD, water system) to zoom there and pick the wells around it, or <b>Area filters</b> to choose a county, OSE groundwater basin, HUC-8 or HUC-10, an aquifer area, an NMBGMR groundwater-summary (GWFS) region or sub-region, a drawn polygon, or clicked wells. Tick <b>Select several areas</b> to add more than one: every pick (from a list, or by clicking the map) is added, shapes can be mixed in, and the wells are those inside any of them. The chips under the tick box remove one area at a time.</li>
         <li><b>Filter</b> (Hydrographs screen, and the hydrograph side of Side by side: the Data filters section under the stats, with the Period below it): source, depth, period of record, aquifer, reading quality and so on. The Map screen is only for choosing the area or wells.</li>
         <li><b>Look at the wells</b> ("View hydrographs" on the map, or the Hydrographs screen at the top; Wells view is the default): each selected well's readings (raw, monthly or annual), with a list of the wells beside the chart.</li>
         <li><b>Build a composite</b> (Composite tab, optional): one hydrograph for the selection, with the number of wells behind each year as grey bars. Its method, minimum wells per year and record rules are in the panel beside the chart.</li>
@@ -4119,7 +4140,7 @@ function extractPolygonsFromGeoJSON(gj){
 // With "Select several areas" on, every pick (a list, a map click, a drawn or uploaded shape) is added to the selection and the wells are
 // those inside any picked area. One picked area is an ordinary selection (type, id and aquifer containment kept); two or more make a
 // {type:'multi', parts:[...]} selection that carries the union of the polygons. Removing a chip goes back down.
-const AREA_PLURAL = {county:'Counties', huc:'HUC-8s', huc10:'HUC-10s', huc12:'HUC-12s', ose:'OSE basins', aquiferExtent:'Aquifer extents', studyarea:'Study areas', gwfs:'GWFS regions', gwfssub:'GWFS sub-regions', polygon:'Drawn areas', upload:'Uploaded areas'};
+const AREA_PLURAL = {county:'Counties', huc:'HUC-8s', huc10:'HUC-10s', huc12:'HUC-12s', ose:'OSE basins', aquiferExtent:'Aquifer extents', studyarea:'Study areas', gwfs:'GWFS regions', gwfssub:'GWFS sub-regions', polygon:'Drawn areas', upload:'Uploaded areas', near:'Nearby areas', place:'Cities and towns'};
 const areaPartName = p => String(p.label || '').replace(/^[^:]*:\s*/, '');
 const areaPartKey = p => (p.type || '') + '|' + (p.label || '');
 const areaPartsOf = sel => !sel ? [] : (sel.type === 'multi' ? sel.parts : [sel]);
@@ -4196,6 +4217,7 @@ function resetEverything(keepArea){
     state.areaSelection = null; areaChipsRender();
     state.clickSelectedSites.clear();
     areaLayer.clearLayers();
+    if(typeof locClearMarks === 'function' && typeof LOC !== 'undefined' && LOC) locClearMarks();
     document.querySelectorAll('.pickitem.sel').forEach(el=>el.classList.remove('sel'));
     document.getElementById('county-select').value = '';
     document.getElementById('huc-select').value = '';
@@ -6752,11 +6774,12 @@ function hxuState(){
   const P = [], left = [];
   const sel = state.areaSelection;
   if(sel){
-    const parts = areaPartsOf(sel), named = parts.filter(p => HXU_SELECTS[p.type]);
-    if(named.length) P.push(['a', named.map(p => HXU_SELECTS[p.type].replace('-select', '') + '|' + areaPartName(p)).join(';;')]);   // several areas: joined with ;;
-    parts.filter(p => !HXU_SELECTS[p.type]).forEach(p => {
+    const parts = areaPartsOf(sel), named = parts.filter(p => HXU_SELECTS[p.type]), locp = locPartsForLink(parts.filter(p => !HXU_SELECTS[p.type]));
+    const ents = named.map(p => HXU_SELECTS[p.type].replace('-select', '') + '|' + areaPartName(p)).concat(locp.ents);
+    if(ents.length) P.push(['a', ents.join(';;')]);   // several areas: joined with ;;
+    locp.rest.forEach(p => {
       if(p.type === 'polygon' && parts.length === 1 && p.polygons[0] && p.polygons[0][0].length <= 300) P.push(['poly', p.polygons[0][0].map(c => (+c[0]).toFixed(4) + ',' + (+c[1]).toFixed(4)).join(';')]);
-      else left.push(p.type === 'upload' ? 'the uploaded area' : p.type === 'polygon' ? 'the drawn area' : 'the ' + p.type + ' area');
+      else left.push(p.type === 'upload' ? 'the uploaded area' : p.type === 'polygon' ? 'the drawn area' : p.type === 'near' ? 'the area ' + String(p.label || 'near a place').toLowerCase() : p.type === 'place' ? 'the city area' : 'the ' + p.type + ' area');
     });
   }
   if(state.clickSelectedSites.size){
@@ -6829,6 +6852,7 @@ async function hxRestoreFromUrl(){
       const entries = q.a.split(';;');
       if(entries.length > 1){ state.areaMulti = true; const mc = document.getElementById('area-multi'); if(mc) mc.checked = true; }
       for(const ent of entries){
+      if(/^(near|place)\|/.test(ent)){ try{ await locRestorePart(ent); }catch(e){ console.warn('link restore (location)', e); } continue; }
       const before = state.areaSelection;
       const [key, name] = [ent.slice(0, ent.indexOf('|')), ent.slice(ent.indexOf('|') + 1)];
       const el = document.getElementById(key + '-select'); const want = name.trim().toLowerCase();
@@ -10492,13 +10516,7 @@ function wfLoadMeta(){
   })();
   return WFIND.p;
 }
-function wfStatus(){
-  const h = document.getElementById('well-find-hint'); if(!h) return;
-  if(WFIND.hint0 == null) WFIND.hint0 = h.innerHTML;
-  if(WFIND.meta === 'ready' || WFIND.meta === 'idle') h.innerHTML = WFIND.hint0;
-  else if(WFIND.meta === 'loading') h.innerHTML = 'Loading the site names… IDs already work.';
-  else if(WFIND.meta === 'failed') h.innerHTML = '<b>Site names are not available</b> (<code>nm-site-metadata.json</code> is not next to the page), so only IDs are searched.';
-}
+function wfStatus(){ if(typeof locRender === 'function' && LOC && LOC.q) locRender(); }
 // every well that matches, best first: [score (0 exact, 1 starts with, 2 contains), field index, site]
 function wfSearch(q){
   const nq = wfNorm(q); if(nq.length < 2) return [];
@@ -10519,32 +10537,178 @@ function wfHas(s, q){
   return WFIND.fields[s].some(x => x[2].indexOf(nq) >= 0);
 }
 function wfNameOf(s){ wfEnsure(); const f = WFIND.fields[s].find(x => x[0] === 'Site name'); return f ? f[1] : ''; }
-function wfRow(h, nq){
+// ---- Location filters: one search box for wells and IDs, OSE PODs, public water systems, cities and addresses ---------------
+// Local, instant: wells (every ID and site name, above), public water systems (NMED list in context-data.bin) and typed coordinates.
+// Online, after a short pause: OSE well PODs (OSE W2W_Well_PODs layer), city and town limits (Census TIGERweb places), addresses and
+// places (Esri World Geocoder, New Mexico only). A result is gone to (map zoom and ring); "Wells within <radius>" then makes an area of
+// circles around it, and a city's "Wells inside" uses its limits. Both are ordinary area selections (they join "Select several areas").
+var LOC = {q: '', seq: 0, timer: null, ctl: null, wells: [], pws: null, coord: null, pod: {st: 'none', items: []}, city: {st: 'none', items: []}, addr: {st: 'none', items: []}, items: new Map(), order: [], layer: null, layerTimer: null, wait: Promise.resolve()};
+// (functions, not consts: a link with a nearby area or a city is restored at start-up, before this part of the script has run)
+function locTigerBase(){ return 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/'; }
+function locGeocoderUrl(){ return 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates'; }
+const LOC_SHOW = {well: 8, pod: 8, pws: 6, city: 5, addr: 6};
+function locClean(s){ return String(s == null ? '' : s).replace(/[|;~\/]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function locRadius(){
+  const v = parseFloat(document.getElementById('loc-radius').value), unit = document.getElementById('loc-unit').value === 'km' ? 'km' : 'mi';
+  const r = isFinite(v) && v > 0 ? Math.min(v, 50) : 1;
+  return {r, unit, km: unit === 'km' ? r : r * 1.609344, text: (+r.toFixed(2)) + ' ' + unit};
+}
+function locCircle(lon, lat, km){
+  const ring = [], n = 48, kx = 111.32 * Math.cos(lat * Math.PI / 180), ky = 110.57;
+  for(let i = 0; i < n; i++){ const a = 2 * Math.PI * i / n; ring.push([+(lon + km * Math.cos(a) / kx).toFixed(6), +(lat + km * Math.sin(a) / ky).toFixed(6)]); }
+  ring.push(ring[0]); return ring;
+}
+function locNearSel(pts, km, rtext, name){
+  name = locClean(name);
+  return {type: 'near', label: 'Near: ' + rtext + ' of ' + name, polygons: pts.map(p => [locCircle(+p[0], +p[1], km)]), near: {pts: pts.map(p => [+(+p[0]).toFixed(5), +(+p[1]).toFixed(5)]), km, rtext, name}};
+}
+// "32.5123, -107.1" in either order, with or without the minus sign on the longitude
+function locParseCoord(q){
+  const m = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(q); if(!m) return null;
+  let a = +m[1], b = +m[2], lat, lon;
+  const isLat = v => v >= 31.2 && v <= 37.1, isLon = v => Math.abs(v) >= 102.9 && Math.abs(v) <= 109.2;
+  if(isLat(a) && isLon(b)){ lat = a; lon = -Math.abs(b); } else if(isLat(b) && isLon(a)){ lat = b; lon = -Math.abs(a); } else return null;
+  return {kind: 'coord', key: 'coord:' + lat + ',' + lon, title: lat.toFixed(5) + ', ' + lon.toFixed(5), tag: 'coordinates', sub: 'Latitude, longitude', lat, lon};
+}
+// ---- local: public water systems
+function locPwsSearch(q){
+  const D = hxCtx && hxCtx.data && hxCtx.data.pws; if(!D) return null;
+  const nq = wfNorm(q); if(nq.length < 3) return [];
+  const hits = [];
+  D.systems.forEach(s => { const a = wfNorm(s[0]), b = wfNorm(s[1]); const sc = (a === nq || b === nq) ? 0 : (a.startsWith(nq) || b.startsWith(nq)) ? 1 : (a.includes(nq) || b.includes(nq)) ? 2 : 9; if(sc < 9) hits.push([sc, s]); });
+  hits.sort((x, y) => x[0] - y[0] || (y[1][3] || 0) - (x[1][3] || 0));
+  return hits.map(([sc, s]) => { const gw = s[7].filter(w => w[3] === 'GW' && w[0] != null && w[1] != null), all = s[7].filter(w => w[0] != null && w[1] != null), use = gw.length ? gw : all;
+    return {kind: 'pws', key: 'pws:' + s[0], title: s[1], tag: 'water system ' + s[0], pts: use.map(w => [w[1], w[0]]), lon: use.length ? use[0][1] : null, lat: use.length ? use[0][0] : null,
+      sub: [s[2] ? s[2] + ' County' : '', s[3] ? '~' + s[3].toLocaleString() + ' people' : '', gw.length ? gw.length + ' groundwater well' + (gw.length === 1 ? '' : 's') : (all.length ? 'surface water only (' + all.length + ' intake' + (all.length === 1 ? '' : 's') + ')' : 'no source locations')].filter(Boolean).join(' · ')}; }).filter(it => it.pts.length);
+}
+// ---- online
+async function locFetchJson(url, opts, signal){
+  const r = await fetch(url, Object.assign(signal ? {signal} : {}, opts || {})); if(!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(); if(j && j.error) throw new Error(j.error.message || 'service error'); return j;
+}
+async function locPods(q, signal){
+  const chunks = q.toUpperCase().match(/[A-Z]+|[0-9]+/g) || [];
+  const body = new URLSearchParams({where: "UPPER(POD) LIKE '%" + chunks.join('%') + "%'", outFields: 'POD,Use,PODStatus,WellDepth_ft', returnGeometry: 'true', outSR: '4326', orderByFields: 'POD', resultRecordCount: '60', f: 'json'});
+  const j = await locFetchJson(HX_POD_URL, {method: 'POST', body}, signal), nq = wfNorm(q);
+  const items = (j.features || []).filter(f => f.geometry && f.geometry.x != null && f.attributes && f.attributes.POD).map(f => { const a = f.attributes, n = wfNorm(a.POD);
+    return {sc: n === nq ? 0 : n.startsWith(nq) ? 1 : 2, kind: 'pod', key: 'pod:' + a.POD, title: a.POD, tag: 'OSE well POD', lon: f.geometry.x, lat: f.geometry.y,
+      sub: [a.Use ? 'use ' + a.Use : '', a.PODStatus ? 'status ' + a.PODStatus : '', a.WellDepth_ft ? a.WellDepth_ft + ' ft deep' : ''].filter(Boolean).join(' · ')}; });
+  items.sort((a, b) => a.sc - b.sc || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0)); return items;
+}
+function locPolys(g){ return !g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []; }
+function locPlaceItem(f){
+  const p = f.properties || {}, polys = locPolys(f.geometry); if(!polys.length) return null;
+  return {kind: 'place', key: 'place:' + p.GEOID, title: p.BASENAME, name: p.BASENAME, geoid: p.GEOID, tag: String(p.NAME || '').replace(p.BASENAME, '').trim() || 'place',
+    sub: /CDP|designated/i.test(p.NAME || '') ? 'Census-designated place (not incorporated)' : 'City or town limits (Census boundary)', lon: +p.CENTLON, lat: +p.CENTLAT, polygons: polys};
+}
+async function locPlacesWhere(where, signal, n){
+  const out = []; let failed = 0, lastErr = null;
+  await Promise.all([4, 5].map(async lay => {
+    try{
+      const p = new URLSearchParams({where, outFields: 'NAME,BASENAME,GEOID,CENTLAT,CENTLON', returnGeometry: 'true', outSR: '4326', maxAllowableOffset: '0.0003', geometryPrecision: '5', resultRecordCount: String(n || 8), f: 'geojson'});
+      const j = await locFetchJson(locTigerBase() + lay + '/query?' + p, null, signal);
+      (j.features || []).forEach(f => { const it = locPlaceItem(f); if(it) out.push(it); });
+    }catch(e){ if(e && e.name === 'AbortError') throw e; failed++; lastErr = e; }
+  }));
+  if(failed === 2) throw new Error('city limits service did not answer' + (lastErr ? ' (' + (lastErr.message || lastErr) + ')' : ''));
+  return out;
+}
+async function locCities(q, signal){
+  const n = q.replace(/,?\s*(NM|N\.M\.|New Mexico)\s*$/i, '').replace(/[^A-Za-z .'-]/g, '').trim().toUpperCase().replace(/'/g, "''");
+  if(n.length < 3) return [];
+  const items = await locPlacesWhere("STATE='35' AND UPPER(BASENAME) LIKE '%" + n + "%'", signal, 8), plain = n.replace(/''/g, "'");
+  items.sort((a, b) => (a.name.toUpperCase().startsWith(plain) ? 0 : 1) - (b.name.toUpperCase().startsWith(plain) ? 0 : 1) || (a.name < b.name ? -1 : 1));
+  return items;
+}
+async function locAddrs(q, signal){
+  const text = /\b(NM|N\.M\.|New Mexico)\b/i.test(q) ? q : q + ', New Mexico';
+  const p = new URLSearchParams({f: 'json', singleLine: text, countryCode: 'USA', maxLocations: '10', outFields: 'Match_addr,Addr_type,Type,Region', outSR: '4326', searchExtent: '-109.06,31.33,-102.99,37.01'});
+  const j = await locFetchJson(locGeocoderUrl() + '?' + p, null, signal), seen = new Set(), out = [];
+  (j.candidates || []).forEach(c => { const a = c.attributes || {}; if(a.Region !== 'New Mexico' || !(c.score >= 80) || ['County', 'State'].includes(a.Type) || !c.location) return;
+    const key = (a.Match_addr || '') + '|' + (a.Type || '') + '|' + (a.Addr_type || ''); if(seen.has(key)) return; seen.add(key);
+    const place = a.Addr_type === 'Locality';
+    out.push({kind: 'addr', key: 'addr:' + key + '|' + c.location.x.toFixed(4), title: (a.Match_addr || '').replace(/,\s*New Mexico\s*$/, ', NM'), tag: /Point|Street(?!Name|Int)/.test(a.Addr_type || '') && !/StreetName|StreetInt/.test(a.Addr_type || '') ? 'address' : (a.Type || (a.Addr_type === 'StreetName' ? 'street' : (a.Addr_type || 'place').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())),
+      sub: place ? 'Place name (Esri)' : (a.Addr_type === 'POI' ? 'Point of interest (Esri)' : 'Address or street (Esri)'), lon: c.location.x, lat: c.location.y, locality: place && /^(City|Town|Village)$/.test(a.Type || ''), name0: wfNorm((a.Match_addr || '').split(',')[0])}); });
+  return out;
+}
+const locNeedsPod = q => { const n = wfNorm(q); return n.length >= 3 && /\d/.test(n) && !locParseCoord(q); };
+const locNeedsCity = q => /^[A-Za-z][A-Za-z .'-]{2,}(,\s*(NM|N\.M\.|New Mexico))?$/.test(q.trim());
+// an address is not looked for when the text is a well or POD ID, a township-range site name (10S.03W.20.312A) or a coordinate pair
+const locNeedsAddr = (q, exactWell) => wfNorm(q).length >= 3 && !exactWell && !/^[a-z]{1,4}[\s-]*\d[\d\s-]*[a-z]{0,2}$/i.test(q.trim()) && !/^\d{1,2}\s*[NS]\.?\s*\d{1,2}\s*[EW]\b/i.test(q.trim()) && !locParseCoord(q);
+// ---- running a search
+function locSearch(raw, immediate){
+  const q = String(raw == null ? '' : raw).trim(), seq = ++LOC.seq;
+  clearTimeout(LOC.timer); if(LOC.ctl){ LOC.ctl.abort(); LOC.ctl = null; }
+  LOC.q = q; LOC.pod = {st: 'none', items: []}; LOC.city = {st: 'none', items: []}; LOC.addr = {st: 'none', items: []};
+  if(!q){ LOC.wells = []; LOC.pws = null; LOC.coord = null; locRender(); return Promise.resolve(); }
+  LOC.coord = locParseCoord(q); LOC.wells = LOC.coord ? [] : wfSearch(q); LOC.pws = LOC.coord ? [] : locPwsSearch(q);
+  const use = {pod: locNeedsPod(q), city: locNeedsCity(q), addr: locNeedsAddr(q, LOC.wells.some(h => h[0] === 0))};
+  Object.keys(use).forEach(k => { if(use[k]) LOC[k] = {st: 'wait', items: []}; });
+  locRender();
+  const run = () => {
+    const ctl = LOC.ctl = new AbortController(), job = (k, fn) => fn(q, ctl.signal).then(items => { if(seq === LOC.seq){ LOC[k] = {st: 'done', items}; locRender(); } },
+      e => { if(seq === LOC.seq && !(e && e.name === 'AbortError')){ LOC[k] = {st: 'error', items: []}; locRender(); } });
+    const jobs = []; if(use.pod) jobs.push(job('pod', locPods)); if(use.city) jobs.push(job('city', locCities)); if(use.addr) jobs.push(job('addr', locAddrs));
+    Object.keys(use).forEach(k => { if(use[k] && LOC[k].st === 'wait') LOC[k] = {st: 'loading', items: []}; });
+    return Promise.all(jobs).then(() => {});
+  };
+  if(!(use.pod || use.city || use.addr)) return Promise.resolve();
+  if(immediate) return (LOC.wait = run());
+  return (LOC.wait = new Promise(res => { LOC.timer = setTimeout(() => res(run()), 450); }));
+}
+// ---- the list
+function locWellItem(h){
   const s = h[2], r = SITES[s], f = WFIND.fields[s], src = r[3] >= 0 ? SOURCES[r[3]] : '';
   const others = f.slice(1).map((x, i) => (i + 1 === h[1] ? '<b>' : '') + escHtml(x[0] + ': ' + x[1]) + (i + 1 === h[1] ? '</b>' : ''));
   const rec = (r[6] ? r[6] + '–' + r[7] : '') + (r[5] ? (r[6] ? ' · ' : '') + r[5].toLocaleString() + ' readings' : 'no readings');
-  const on = state.clickSelectedSites.has(s);
-  return `<div class="wf-r" data-s="${s}" role="option" tabindex="0"><div class="wf-t"><span class="wf-id">${h[1] === 0 ? '<b>' + escHtml(f[0][1]) + '</b>' : escHtml(f[0][1])}</span><span class="wf-src">${escHtml(src)}</span>` +
-    `<div class="wf-sub">${others.length ? others.join(' · ') + '<br>' : ''}${escHtml(rec)}${(r[1] == null || r[2] == null) ? ' · no location' : ''}</div></div>` +
-    `<button type="button" class="btn wf-sel${on ? ' on' : ''}" data-s="${s}" title="${on ? 'Remove this well from your selection' : 'Add this well to your selection'}">${on ? 'Selected ✓' : 'Select'}</button></div>`;
+  return {kind: 'well', key: 'well:' + s, s, title: f[0][1], idMatch: h[1] === 0, tag: src, subHtml: (others.length ? others.join(' · ') + '<br>' : '') + escHtml(rec) + ((r[1] == null || r[2] == null) ? ' · no location' : '')};
 }
-const WF_SHOW = 25;
-function wfRender(){
-  const inp = document.getElementById('well-find'), box = document.getElementById('well-find-results'); if(!inp || !box) return;
-  const q = inp.value, nq = wfNorm(q);
-  if(nq.length < 2){ box.innerHTML = nq.length ? '<div class="wf-foot">Keep typing (two characters or more).</div>' : ''; WFIND.hits = []; return; }
-  const hits = wfSearch(q); WFIND.hits = hits;
-  const note = WFIND.meta === 'loading' ? ' Site names are still loading.' : '';
-  box.innerHTML = hits.length
-    ? hits.slice(0, WF_SHOW).map(h => wfRow(h, nq)).join('') + `<div class="wf-foot">${hits.length.toLocaleString()} well${hits.length === 1 ? '' : 's'} match${hits.length === 1 ? 'es' : ''}${hits.length > WF_SHOW ? '; the best ' + WF_SHOW + ' are shown, type more to narrow' : ''}.${note}</div>`
-    : `<div class="wf-foot">No well matches “${escHtml(q.trim())}”.${note}</div>`;
+function locRow(it, R){
+  LOC.items.set(it.key, it); LOC.order.push(it.key);
+  let act, on = false, tip = '';
+  if(it.kind === 'well'){ on = state.clickSelectedSites.has(it.s); act = on ? 'Selected ✓' : 'Select'; tip = on ? 'Remove this well from your selection' : 'Add this well to your selection'; }
+  else if(it.kind === 'place'){ act = 'Wells inside'; tip = 'Select the wells inside these city limits'; }
+  else { act = 'Wells within ' + R.text; tip = 'Select the wells within ' + R.text + (it.pts && it.pts.length > 1 ? ' of any of its wells' : ' of this point'); }
+  const title = it.kind === 'well' && it.idMatch ? '<b>' + escHtml(it.title) + '</b>' : escHtml(it.title);
+  return `<div class="loc-r" data-k="${escHtml(it.key)}" role="option" tabindex="0"><div class="loc-t"><span class="loc-id${it.kind === 'well' || it.kind === 'pod' ? ' mono' : ''}">${title}</span><span class="loc-src">${escHtml(it.tag || '')}</span>` +
+    `<div class="loc-sub">${it.subHtml != null ? it.subHtml : escHtml(it.sub || '')}</div></div><button type="button" class="btn loc-act${on ? ' on' : ''}" data-k="${escHtml(it.key)}" title="${escHtml(tip)}">${escHtml(act)}</button></div>`;
+}
+function locRender(){
+  const box = document.getElementById('loc-results'); if(!box) return;
+  LOC.items = new Map(); LOC.order = [];
+  const q = LOC.q; if(!q){ box.innerHTML = ''; return; }
+  const R = locRadius(), nq = wfNorm(q), out = [];
+  const head = (label, n, more) => `<div class="loc-gh">${label}${n != null ? ' <span>' + n.toLocaleString() + '</span>' : ''}${more ? ' <em>' + more + '</em>' : ''}</div>`;
+  const status = txt => `<div class="loc-note">${txt}</div>`;
+  let any = false, busy = false;
+  if(LOC.coord){ any = true; out.push(head('Coordinates')); out.push(locRow(LOC.coord, R)); }
+  const wh = nq.length >= 2 ? LOC.wells : [];
+  if(wh.length){ any = true; out.push(head('Wells and IDs', wh.length, wh.length > LOC_SHOW.well ? 'best ' + LOC_SHOW.well + ' shown; type more to narrow' : '')); wh.slice(0, LOC_SHOW.well).forEach(h => out.push(locRow(locWellItem(h), R))); }
+  else if(nq.length >= 2 && WFIND.meta === 'loading') { out.push(head('Wells and IDs')); out.push(status('Loading site names… IDs already work.')); busy = true; }
+  if(LOC.pws === null && nq.length >= 3){ if(!hxCtx.data){ out.push(head('Public water systems')); out.push(status('Loading the water-system list…')); busy = true; } }
+  else if(LOC.pws && LOC.pws.length){ any = true; out.push(head('Public water systems', LOC.pws.length, LOC.pws.length > LOC_SHOW.pws ? 'best ' + LOC_SHOW.pws + ' shown' : '')); LOC.pws.slice(0, LOC_SHOW.pws).forEach(it => out.push(locRow(it, R))); }
+  const net = (k, label, svc, mapper) => { const g = LOC[k]; if(g.st === 'none') return;
+    if(g.st === 'wait' || g.st === 'loading'){ out.push(head(label)); out.push(status('Searching…')); busy = true; return; }
+    if(g.st === 'error'){ out.push(head(label)); out.push(status('Could not reach ' + svc + ' just now. Edit the text or try again.')); return; }
+    const items = mapper ? mapper(g.items) : g.items; if(!items.length) return;
+    any = true; out.push(head(label, items.length, items.length > LOC_SHOW[k] ? 'best ' + LOC_SHOW[k] + ' shown' : '')); items.slice(0, LOC_SHOW[k]).forEach(it => out.push(locRow(it, R))); };
+  net('pod', 'OSE well PODs', 'the OSE');
+  net('city', 'Cities and towns', 'the Census boundary service');
+  const cityNames = new Set((LOC.city.items || []).map(c => wfNorm(c.name)));
+  net('addr', 'Addresses and places', 'Esri’s address finder', items => LOC.city.st === 'loading' || LOC.city.st === 'wait' ? items.filter(it => !it.locality) : items.filter(it => !(it.locality && cityNames.has(it.name0))));
+  if(!any && !busy) out.push(status(nq.length < 2 ? 'Keep typing (two characters or more).' : 'Nothing matches “' + escHtml(q) + '”. Try a well ID, a POD number such as RG-12345, a city, a water system or a street address.'));
+  box.innerHTML = out.join('');
+}
+// ---- going to a result and picking wells
+function locClearMarks(){
+  try{ if(LOC.layer){ map.removeLayer(LOC.layer); LOC.layer = null; } clearTimeout(LOC.layerTimer); if(WFIND.ring){ map.removeLayer(WFIND.ring); WFIND.ring = null; } }catch(e){}
 }
 function wfRing(s){
-  try{ if(WFIND.ring){ map.removeLayer(WFIND.ring); WFIND.ring = null; } clearTimeout(WFIND.ringTimer); }catch(e){}
+  locClearMarks();
   const r = SITES[s]; if(r[1] == null || r[2] == null) return;
   const m = markers[s], ll = m ? m.getLatLng() : L.latLng(r[2], r[1]);
   WFIND.ring = L.circleMarker(ll, {pane: 'multiPane', radius: 15, weight: 3, color: '#e0455c', fillOpacity: 0, interactive: false}).addTo(map);
-  WFIND.ringTimer = setTimeout(() => { try{ if(WFIND.ring){ map.removeLayer(WFIND.ring); WFIND.ring = null; } }catch(e){} }, 20000);
+  LOC.layerTimer = setTimeout(() => { try{ if(WFIND.ring){ map.removeLayer(WFIND.ring); WFIND.ring = null; } }catch(e){} }, 20000);
 }
 function wfGo(s){
   const r = SITES[s];
@@ -10552,31 +10716,82 @@ function wfGo(s){
   wfRing(s);
   setTimeout(() => { wdOpen(s); }, r[1] != null ? 650 : 0);
 }
-(function wfWire(){
-  const inp = document.getElementById('well-find'), box = document.getElementById('well-find-results'); if(!inp || !box) return;
+function locGo(it){
+  if(it.kind === 'well') return wfGo(it.s);
+  locClearMarks();
+  const pts = it.pts || (it.lat != null ? [[it.lon, it.lat]] : []); if(!pts.length && !it.polygons) return;
+  const lay = L.layerGroup().addTo(map), red = '#e0455c';
+  if(it.polygons) L.geoJSON(it.polygons.map(c => ({type: 'Polygon', coordinates: c})), {pane: 'multiPane', style: {color: red, weight: 3, dashArray: '6 4', fillOpacity: 0.05}, interactive: false}).addTo(lay);
+  else pts.forEach(p => { const c = L.circleMarker([p[1], p[0]], {pane: 'multiPane', radius: pts.length > 1 ? 8 : 15, weight: 3, color: red, fillOpacity: 0.15, interactive: false}).addTo(lay); if(pts.length === 1) c.bindTooltip(it.title, {permanent: true, direction: 'top', offset: [0, -12]}); });
+  LOC.layer = lay;
+  if(it.polygons || pts.length > 1){ const b = lay.getBounds(); if(b.isValid()) map.fitBounds(b, {padding: [50, 50], maxZoom: 15}); }
+  else map.flyTo([pts[0][1], pts[0][0]], Math.max(map.getZoom(), 14), {duration: 0.6});
+  LOC.layerTimer = setTimeout(() => locClearMarks(), 90000);
+}
+function locAct(it){
+  if(it.kind === 'well'){
+    const s = it.s; if(state.clickSelectedSites.has(s)) state.clickSelectedSites.delete(s); else state.clickSelectedSites.add(s);
+    recomputeActiveSet(); locRender(); if(typeof WD !== 'undefined' && WD.cur === s) wdOpen(s); return;
+  }
+  let sel, what;
+  if(it.kind === 'place'){ sel = {type: 'place', label: 'City: ' + locClean(it.name), polygons: it.polygons, geoid: it.geoid, placeName: locClean(it.name)}; what = 'inside ' + it.name; }
+  else { const R = locRadius(), pts = it.pts || [[it.lon, it.lat]]; sel = locNearSel(pts, R.km, R.text, it.title); what = 'within ' + R.text + ' of ' + it.title; }
+  locClearMarks(); setAreaSelection(sel); locRender();
+  setTimeout(() => { const n = (document.getElementById('sel-count') || {}).textContent; if(n && n.trim() === '0') toast('No wells ' + what + ' with the current filters.'); }, 800);
+}
+(function locWire(){
+  const inp = document.getElementById('loc-find'), box = document.getElementById('loc-results'); if(!inp || !box) return;
+  const warm = () => { if(WFIND.meta === 'idle') wfLoadMeta().then(() => { if(LOC.q){ LOC.wells = wfSearch(LOC.q); locRender(); } });
+    if(!hxCtx.data && !hxCtx.p) hxCtxLoad().then(() => { if(LOC.q){ LOC.pws = locPwsSearch(LOC.q); locRender(); } }); };
+  inp.addEventListener('focus', warm);
   let t = null;
-  const kick = () => { if(WFIND.meta === 'idle') wfLoadMeta().then(() => { if(document.getElementById('well-find').value) wfRender(); }); };
-  inp.addEventListener('focus', kick);
-  inp.addEventListener('input', () => { kick(); clearTimeout(t); t = setTimeout(wfRender, 120); });
+  inp.addEventListener('input', () => { warm(); clearTimeout(t); t = setTimeout(() => locSearch(inp.value), 120); });
   inp.addEventListener('keydown', e => {
-    if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(t); wfRender(); if(WFIND.hits.length) wfGo(WFIND.hits[0][2]); }
-    else if(e.key === 'Escape'){ inp.value = ''; wfRender(); }
-    else if(e.key === 'ArrowDown'){ const f = box.querySelector('.wf-r'); if(f){ e.preventDefault(); f.focus(); } }
+    if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(t); locSearch(inp.value); const k = LOC.order[0]; if(k && LOC.items.get(k)) locGo(LOC.items.get(k)); }
+    else if(e.key === 'Escape'){ inp.value = ''; locSearch(''); locClearMarks(); }
+    else if(e.key === 'ArrowDown'){ const f = box.querySelector('.loc-r'); if(f){ e.preventDefault(); f.focus(); } }
   });
   box.addEventListener('keydown', e => {
-    const row = e.target.closest && e.target.closest('.wf-r'); if(!row) return;
-    if(e.key === 'Enter' && e.target === row){ e.preventDefault(); wfGo(+row.dataset.s); }
-    else if(e.key === 'ArrowDown'){ e.preventDefault(); const n = row.nextElementSibling; if(n && n.classList.contains('wf-r')) n.focus(); }
-    else if(e.key === 'ArrowUp'){ e.preventDefault(); const p = row.previousElementSibling; if(p && p.classList.contains('wf-r')) p.focus(); else inp.focus(); }
+    const row = e.target.closest && e.target.closest('.loc-r'); if(!row) return;
+    const rows = [...box.querySelectorAll('.loc-r')], i = rows.indexOf(row);
+    if(e.key === 'Enter' && e.target === row){ e.preventDefault(); const it = LOC.items.get(row.dataset.k); if(it) locGo(it); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); if(rows[i + 1]) rows[i + 1].focus(); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); if(i > 0) rows[i - 1].focus(); else inp.focus(); }
   });
   box.addEventListener('click', e => {
-    const b = e.target.closest('.wf-sel'), row = e.target.closest('.wf-r'); if(!row) return;
-    const s = +row.dataset.s;
-    if(b){ if(state.clickSelectedSites.has(s)) state.clickSelectedSites.delete(s); else state.clickSelectedSites.add(s); recomputeActiveSet(); wfRender(); if(WD.cur === s) wdOpen(s); return; }
-    wfGo(s);
+    const row = e.target.closest('.loc-r'); if(!row) return; const it = LOC.items.get(row.dataset.k); if(!it) return;
+    if(e.target.closest('.loc-act')) locAct(it); else locGo(it);
   });
+  const rerender = () => { if(LOC.q) locRender(); };
+  document.getElementById('loc-radius').addEventListener('input', rerender); document.getElementById('loc-unit').addEventListener('change', rerender);
 })();
-Object.assign(window.__hx, {wfSearch: q => wfSearch(q).map(h => ({site: h[2], id: SITES[h[2]][0], score: h[0], field: WFIND.fields[h[2]][h[1]][0]})), wfLoadMeta, wfMeta: () => WFIND.meta, wfNameOf, wfGo});
+// links: a nearby area is written as near|<radius><unit>|<lon,lat/lon,lat…>|<name>, a city as place|<GEOID>|<name>
+function locPartsForLink(parts){
+  const ents = [], rest = [];
+  parts.forEach(p => {
+    if(p.type === 'near' && p.near && p.near.pts.length <= 12) ents.push('near|' + p.near.rtext.replace(/\s+/g, '') + '|' + p.near.pts.map(c => c[0].toFixed(5) + ',' + c[1].toFixed(5)).join('/') + '|' + locClean(p.near.name));
+    else if(p.type === 'place' && p.geoid) ents.push('place|' + p.geoid + '|' + locClean(p.placeName));
+    else rest.push(p);
+  });
+  return {ents, rest};
+}
+async function locRestorePart(ent){
+  const i = ent.indexOf('|'), kind = ent.slice(0, i), body = ent.slice(i + 1).split('|');
+  if(kind === 'near'){
+    const m = /^([\d.]+)(mi|km)$/.exec(body[0] || ''), pts = (body[1] || '').split('/').map(s => s.split(',').map(Number)).filter(c => c.length === 2 && isFinite(c[0]) && isFinite(c[1]));
+    if(!m || !pts.length) return false;
+    const r = Math.min(+m[1], 50); setAreaSelection(locNearSel(pts, m[2] === 'km' ? r : r * 1.609344, r + ' ' + m[2], body.slice(2).join('|') || 'a point')); return true;
+  }
+  if(kind === 'place'){
+    const geoid = (body[0] || '').replace(/[^0-9]/g, ''); if(!geoid) return false;
+    const items = await locPlacesWhere("GEOID='" + geoid + "'", null, 2), it = items[0]; if(!it) return false;
+    setAreaSelection({type: 'place', label: 'City: ' + locClean(it.name), polygons: it.polygons, geoid: it.geoid, placeName: locClean(it.name)}); return true;
+  }
+  return false;
+}
+Object.assign(window.__hx, {wfSearch: q => wfSearch(q).map(h => ({site: h[2], id: SITES[h[2]][0], score: h[0], field: WFIND.fields[h[2]][h[1]][0]})), wfLoadMeta, wfMeta: () => WFIND.meta, wfNameOf, wfGo,
+  locSearch: q => { const el = document.getElementById('loc-find'); if(el) el.value = q; return locSearch(q, true).then(() => ({coord: LOC.coord && LOC.coord.title, wells: LOC.wells.length, pws: (LOC.pws || []).map(i => i.title), pod: LOC.pod.items.map(i => i.title), podSt: LOC.pod.st, city: LOC.city.items.map(i => i.name), citySt: LOC.city.st, addr: LOC.addr.items.map(i => i.title), addrSt: LOC.addr.st})); },
+  locRestorePart, locAct: key => { const it = LOC.items.get(key); if(it) locAct(it); return !!it; }, locItems: () => [...LOC.items.keys()], locParseCoord});
 
 
 // ---- NMBGMR Ocotillo: actively monitored wells (filter) and map layers (AEM and AMP project areas, springs) ---------------
