@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NM Groundwater Levels — Hydrograph Explorer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230f6e63' d='M16 3C16 3 6 14 6 20a10 10 0 0 0 20 0C26 14 16 3 16 3z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -13,6 +13,7 @@
 </style>
 </head>
 <body data-theme="light" data-screen="map">
+<h1 style="position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;">NM Hydrograph Explorer</h1>
 
 <div id="topbar">
   <nav id="screen-nav" role="tablist" aria-label="Screen"><button type="button" role="tab" data-screen="map" class="active" aria-selected="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Map</span></button><button type="button" role="tab" data-screen="charts" aria-selected="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 3v18h18M6 15l4-5 4 3 5-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hydrographs</span></button><button type="button" role="tab" data-screen="both" class="wide-only" aria-selected="false" title="Map and hydrographs together (wide screens)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16" stroke="currentColor" stroke-width="1.8"/></svg><span>Side by side</span></button></nav>
@@ -31,7 +32,7 @@
 </div>
 </div>
 
-<div id="body">
+<div id="body" role="main">
   <div id="sidebar">
     <div id="sidebar-resize"></div>
     <div class="tabs">
@@ -126,7 +127,7 @@
         <div class="row"><label><input type="checkbox" id="rq-static"> Static water levels only</label></div>
         <div class="row"><label><input type="checkbox" id="rq-nodist" checked> Exclude pumping / affected readings</label></div>
         <div class="row"><label><input type="checkbox" id="rq-approved"> Approved data only</label></div>
-        <select class="selfield" id="rq-method" style="margin-top:6px;">
+        <select class="selfield" id="rq-method" aria-label="Measurement type" style="margin-top:6px;">
           <option value="all">Manual and continuous-logger readings</option>
           <option value="noLogger">Exclude continuous-logger readings</option>
           <option value="logger">Continuous-logger readings only</option>
@@ -138,16 +139,16 @@
         <div class="numrow"><input class="numfield" type="number" step="any" id="ws-slope-min" placeholder="slope min"><span>to</span><input class="numfield" type="number" step="any" id="ws-slope-max" placeholder="slope max"></div>
         <p class="hint" style="margin-top:2px;">Water-level trend from the API's own table (whole record, its own Mann-Kendall test, not the correction used in this tool), ft/yr (+ = rising, − = falling).</p>
         <div class="row"><label><input type="checkbox" id="ws-sig"> Statistically significant trends only (the API's own Mann-Kendall test, p &lt; 0.05)</label></div>
-        <select class="selfield" id="ws-cat" style="margin-top:6px;"><option value="">Any trend category</option></select>
+        <select class="selfield" id="ws-cat" aria-label="Trend category" style="margin-top:6px;"><option value="">Any trend category</option></select>
         <div class="numrow" style="margin-top:6px;"><label style="flex:1.6; font-size:12px; color:var(--ink-2);">Min. record span (yr)</label><input class="numfield" type="number" min="0" step="any" id="ws-span"></div>
         <div class="numrow"><label style="flex:1.6; font-size:12px; color:var(--ink-2);">Min. readings per year</label><input class="numfield" type="number" min="0" step="any" id="ws-obsyr"></div>
         <div class="numrow"><label style="flex:1.6; font-size:12px; color:var(--ink-2);">Measured within last (yr)</label><input class="numfield" type="number" min="0" step="any" id="ws-recent"></div>
-        <select class="selfield" id="ws-status" style="margin-top:6px;"><option value="">Any monitoring status</option></select>
+        <select class="selfield" id="ws-status" aria-label="Monitoring status" style="margin-top:6px;"><option value="">Any monitoring status</option></select>
         <p class="hint">From the API's trend, data-density and monitoring-recency tables. Wells without an entry are excluded while a statistic is being filtered.</p>
       </div>
       <div class="section" id="sec-wq">
         <h4>Water quality <span class="hint" id="wq-load" style="font-weight:400;"></span></h4>
-        <select class="selfield" id="wq-mcl">
+        <select class="selfield" id="wq-mcl" aria-label="Drinking-water standard">
           <option value="">Any (no drinking-water filter)</option>
           <option value="sampled">Has chemistry results</option>
           <option value="any">Exceeds any MCL</option>
@@ -155,10 +156,10 @@
           <option value="arsenic">Exceeds arsenic MCL</option><option value="chloride">Exceeds chloride MCL</option><option value="fluoride">Exceeds fluoride MCL</option>
           <option value="nitrate">Exceeds nitrate MCL</option><option value="sulfate">Exceeds sulfate MCL</option><option value="tds">Exceeds TDS MCL</option><option value="uranium">Exceeds uranium MCL</option>
         </select>
-        <select class="selfield" id="wq-type" style="margin-top:6px;"><option value="">Any water type</option></select>
+        <select class="selfield" id="wq-type" aria-label="Water type" style="margin-top:6px;"><option value="">Any water type</option></select>
         <div class="numrow" style="margin-top:6px;"><label style="flex:1.6; font-size:12px; color:var(--ink-2);">Max. charge-balance error (%)</label><input class="numfield" type="number" min="0" step="any" id="wq-cb"></div>
-        <select class="selfield" id="wq-hard" style="margin-top:6px;"><option value="">Any hardness class</option></select>
-        <select class="selfield" id="wq-tds" style="margin-top:6px;"><option value="">Any TDS class</option></select>
+        <select class="selfield" id="wq-hard" aria-label="Hardness class" style="margin-top:6px;"><option value="">Any hardness class</option></select>
+        <select class="selfield" id="wq-tds" aria-label="TDS class" style="margin-top:6px;"><option value="">Any TDS class</option></select>
         <p class="hint">From the API's MCL-exceedance, water-type, hardness and TDS tables (wells that have chemistry samples). The single-well view can also plot a water-quality time series.</p>
       </div>
       <div class="section">
@@ -186,52 +187,52 @@
       </div>
       <div class="section">
         <h4>County</h4>
-        <select class="selfield" id="county-select">
+        <select class="selfield" id="county-select" aria-label="County">
           <option value="">Loading county boundaries…</option>
         </select>
-        <p class="hint" id="county-hint">Fetched live from the NM OSE/ISC ArcGIS county layer.</p>
+        <p class="hint" id="county-hint">Fetched live from US Census Bureau TIGERweb.</p>
       </div>
       <div class="section">
         <h4>OSE groundwater basin</h4>
-        <select class="selfield" id="ose-select">
+        <select class="selfield" id="ose-select" aria-label="OSE groundwater basin">
           <option value="">Loading OSE basins…</option>
         </select>
-        <p class="hint" id="ose-hint">The 39 declared groundwater basins administered by the NM Office of the State Engineer, fetched live from OSE.</p>
+        <p class="hint" id="ose-hint">The 39 declared groundwater basins administered by the NM Office of the State Engineer, fetched live from OSE, with a bundled copy used if OSE is unreachable.</p>
       </div>
       <div class="section">
         <h4>HUC‑8 subbasin</h4>
-        <select class="selfield" id="huc-select">
+        <select class="selfield" id="huc-select" aria-label="HUC‑8 subbasin">
           <option value="">Loading HUC‑8 boundaries…</option>
         </select>
         <p class="hint">Fetched live from the USGS Watershed Boundary Dataset (8‑digit subbasins clipped to NM).</p>
       </div>
       <div class="section">
         <h4>HUC‑10 watershed</h4>
-        <select class="selfield" id="huc10-select" disabled>
+        <select class="selfield" id="huc10-select" aria-label="HUC‑10 watershed" disabled>
           <option value="">Choose a HUC‑8 first</option>
         </select>
         <p class="hint" id="huc10-hint">The 10‑digit watersheds inside the chosen HUC‑8.</p>
       </div>
       <div class="section">
         <h4>Aquifer extent</h4>
-        <select class="selfield" id="aquext-select">
+        <select class="selfield" id="aquext-select" aria-label="Aquifer extent">
           <option value="">Choose an aquifer extent…</option>
         </select>
         <p class="hint" id="aquext-hint">From your refined 2‑D aquifer-extent boundary set (178 mapped units, 59 named aquifers) — this is the primary, authoritative aquifer classification in this app; the coarser USGS/WQP category shown in well popups is secondary reference info only.</p>
       </div>
       <div class="section">
         <h4>Aquifer mapping study area</h4>
-        <select class="selfield" id="studyarea-select">
+        <select class="selfield" id="studyarea-select" aria-label="Aquifer mapping study area">
           <option value="">Choose a study area…</option>
         </select>
         <p class="hint">From NMBGMR's Aquifer Mapping Program: 44 project boundaries for 41 named study areas (Mimbres Basin, Estancia Basin and Gila-Animas each have two entries for distinct mapping phases, shown with their year range).</p>
       </div>
       <div class="section">
         <h4>Groundwater summary region (GWFS)</h4>
-        <select class="selfield" id="gwfs-select">
+        <select class="selfield" id="gwfs-select" aria-label="Groundwater summary region (GWFS)">
           <option value="">Choose a region…</option>
         </select>
-        <select class="selfield" id="gwfssub-select" disabled style="margin-top:6px;">
+        <select class="selfield" id="gwfssub-select" aria-label="Groundwater summary sub-region" disabled style="margin-top:6px;">
           <option value="">Choose a region first</option>
         </select>
         <p class="hint" id="gwfs-hint">NMBGMR's regional groundwater-summary boundaries: 10 regions, 6 of them divided into sub-regions (20 in all). Pick a region, then optionally one of its sub-regions.</p>
@@ -241,7 +242,7 @@
         <summary>Location filters</summary>
         <p class="grp-sub">Go to a place, address, well, OSE POD or water system, then pick the wells around it or inside it.</p>
         <div class="section" id="find-loc">
-          <input class="numfield" type="search" id="loc-find" placeholder="address, city, well name or ID, OSE POD, water system" autocomplete="off" spellcheck="false" style="width:100%; font-family:var(--font-ui);" title="Searches wells (every ID and site name), OSE well PODs, public water systems, cities and towns, addresses and places, and latitude, longitude pairs.">
+          <input class="numfield" type="search" id="loc-find" aria-label="Find a place, address, well, OSE POD or water system" placeholder="address, city, well name or ID, OSE POD, water system" autocomplete="off" spellcheck="false" style="width:100%; font-family:var(--font-ui);" title="Searches wells (every ID and site name), OSE well PODs, public water systems, cities and towns, addresses and places, and latitude, longitude pairs.">
           <div class="loc-radius"><span>Wells within</span> <input class="numfield" type="number" id="loc-radius" value="1" min="0.1" max="50" step="0.5" aria-label="Radius"> <select class="selfield" id="loc-unit" aria-label="Radius unit"><option value="mi" selected>miles</option><option value="km">km</option></select> <span>of a result</span></div>
           <div id="loc-results" role="listbox" aria-label="Locations found"></div>
           <p class="hint" id="loc-hint">Type an address, a city or town, a well name or ID (for example <code>10S.03W.20.312A</code> or <code>QY-0532</code>), an OSE POD number (<code>RG-12345</code>), a public water system name or its NM number, or a latitude and longitude. Click a result to zoom there. <b>Wells within</b> picks the wells inside the radius above; a city's <b>Wells inside</b> uses its limits. Both work with <b>Select several areas</b>, and a well's <b>Select</b> adds just that well.</p>
@@ -519,7 +520,7 @@
         <h4>Add readings from a file</h4>
         <p class="hint" style="margin-top:0;">Adds depth-to-water readings to wells already in the tool, for example readings from reports that the API is missing. Accepts a CSV with columns <code>source</code>, <code>id</code> (or one <code>feature_id</code> such as <code>USGS-NWIS:USGS-321828107165501</code>), <code>date</code> and <code>depth_to_water</code>, or the NMBGMR <b>OFR water levels vs API</b> workbook (.xlsx; its "Missing: measurement" rows are used; those are already loaded from the published-reports file above). Kept in this browser until you remove them.</p>
         <input type="file" id="import-file" accept=".csv,.txt,.xlsx" style="margin-top:4px; max-width:100%;">
-        <p class="hint" id="import-status" style="margin-top:6px;"></p>
+        <p class="hint" id="import-status" role="status" aria-live="polite" style="margin-top:6px;"></p>
         <button class="btn full hidden" id="btn-import-clear" style="margin-top:6px;">Remove added readings</button>
       </div>
 
@@ -663,8 +664,8 @@
   </div>
 </div>
 
-<div id="toast"></div>
-<div id="boot"><div class="boot-card"><h2>NM Hydrograph Explorer</h2><div class="boot-sub">NM groundwater levels — live from the NM Unified Water Data API</div><div id="boot-msg">Starting…</div><div class="boot-bar"><i id="boot-fill"></i></div><div id="boot-detail"></div><div id="boot-actions"></div><div class="boot-guide"><h3>What this tool does</h3><p>Shows the <b>water-level record of every New Mexico well</b> you select, well by well, from the NM Unified Water Data API (NMBGMR, USGS, OSE and ST2 agencies, ISC and others), with NMBGMR's Ocotillo database and published-report readings added where the API lacks them. When you want one line for an area, the <b>Composite</b> tab combines the same wells into a composite hydrograph, each well compared only with itself.</p><div class="boot-cols"><div><h3>Quick start</h3><ol><li><b>Select wells</b>: a county, OSE basin, HUC, aquifer or study area, a drawn polygon, or wells clicked on the map.</li><li><b>Look at the wells</b>: every selected well is drawn as raw readings, monthly or annual values, with a list beside the chart. Click a line or row to find the well on the map; <b>Card</b> opens its own hydrograph and exports.</li><li><b>Narrow it down</b>: period, season, bad-reading removal, depth or elevation, colour by depth, aquifer or source; Data filters for agency, depth, reading quality and more.</li><li><b>Build a composite</b> (optional): the Composite tab fits the same wells together, with a 95% range, wells per year and checks on which wells were measured when.</li></ol></div><div><h3>Abilities</h3><ul><li>Depth to water or water-level elevation, raw or relative to each well's own mean or range.</li><li>Wells measured by several agencies are merged into one record.</li><li>Download every reading for the wells drawn, the monthly values as plotted, or a single well's hydrograph (CSV, GeoJSON, PNG).</li><li>Reading-quality, well-statistics and water-quality filters from the API.</li><li>Composite: matched wells or area units, area weighting, a fixed well set, groups and clusters, season comparison.</li></ul></div></div><h3>Good to know</h3><ul><li>The first visit downloads every water-level reading (about 880,000) and saves it in this browser, so later visits take seconds. Shift+click the live-data chip in the header to refresh everything.</li><li>Every reading is kept in this browser (to the nearest 0.01 ft), so raw readings, monthly and annual values all draw without asking the API again.</li><li>Well points appear once you zoom in to about county scale or pick an area. Large selections draw the wells with the most data first (the limit is in Display).</li></ul></div></div></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="boot"><div class="boot-card"><h2>NM Hydrograph Explorer</h2><div class="boot-sub">NM groundwater levels — live from the NM Unified Water Data API</div><div id="boot-msg" role="status" aria-live="polite">Starting…</div><div class="boot-bar"><i id="boot-fill"></i></div><div id="boot-detail"></div><div id="boot-actions"></div><div class="boot-guide"><h3>What this tool does</h3><p>Shows the <b>water-level record of every New Mexico well</b> you select, well by well, from the NM Unified Water Data API (NMBGMR, USGS, OSE and ST2 agencies, ISC and others), with NMBGMR's Ocotillo database and published-report readings added where the API lacks them. When you want one line for an area, the <b>Composite</b> tab combines the same wells into a composite hydrograph, each well compared only with itself.</p><div class="boot-cols"><div><h3>Quick start</h3><ol><li><b>Select wells</b>: a county, OSE basin, HUC, aquifer or study area, a drawn polygon, or wells clicked on the map.</li><li><b>Look at the wells</b>: every selected well is drawn as raw readings, monthly or annual values, with a list beside the chart. Click a line or row to find the well on the map; <b>Card</b> opens its own hydrograph and exports.</li><li><b>Narrow it down</b>: period, season, bad-reading removal, depth or elevation, colour by depth, aquifer or source; Data filters for agency, depth, reading quality and more.</li><li><b>Build a composite</b> (optional): the Composite tab fits the same wells together, with a 95% range, wells per year and checks on which wells were measured when.</li></ol></div><div><h3>Abilities</h3><ul><li>Depth to water or water-level elevation, raw or relative to each well's own mean or range.</li><li>Wells measured by several agencies are merged into one record.</li><li>Download every reading for the wells drawn, the monthly values as plotted, or a single well's hydrograph (CSV, GeoJSON, PNG).</li><li>Reading-quality, well-statistics and water-quality filters from the API.</li><li>Composite: matched wells or area units, area weighting, a fixed well set, groups and clusters, season comparison.</li></ul></div></div><h3>Good to know</h3><ul><li>The first visit downloads every water-level reading (about 880,000) and saves it in this browser, so later visits take seconds. Shift+click the live-data chip in the header to refresh everything.</li><li>Every reading is kept in this browser (to the nearest 0.01 ft), so raw readings, monthly and annual values all draw without asking the API again.</li><li>Well points appear once you zoom in to about county scale or pick an area. Large selections draw the wells with the most data first (the limit is in Display).</li></ul></div></div></div>
 <script>window.__bootFail=function(e){var m=document.getElementById("boot-msg"),d=document.getElementById("boot-detail"),a=document.getElementById("boot-actions"),b=document.getElementById("boot");if(b)b.style.display="flex";if(m)m.textContent="Could not load the data";if(d)d.textContent=String(e&&e.message||e);if(a)a.innerHTML='<button class="btn primary" onclick="location.reload()">Try again</button>';};</script>
 
 <div id="single-well-modal" class="hidden">
@@ -767,7 +768,7 @@
         <li><b>Readings from published reports:</b> <code>literature-readings.csv</code> holds readings from NMBGMR open-file reports that the API does not have yet, from the "OFR water levels vs API" comparison workbook (27,838 readings at 676 wells, 31 reports). They are added to the matching wells as manual readings. A reading is skipped when that well's month already holds the same value (±0.05 ft), so as the API takes these readings in, the file adds less and less. Readings at wells not in the API are not included because most have no location.</li>
         <li><b>Well attributes:</b> <code>nm-site-metadata.json</code>: aquifer extent (a refined 2-D aquifer-boundary dataset), aquifer-mapping study area, geologic formation, USGS principal aquifer, well depth and water-quality summaries, matched by site ID.</li>
         <li><b>Land elevation:</b> the site elevation from the API; the USGS 3D Elevation Program (3DEP) 10 m elevation service fills wells without one and checks the others (see <a href="#h-elev">Depth and elevation</a>).</li>
-        <li><b>Boundaries:</b> counties; the 39 declared groundwater basins of the NM Office of the State Engineer (live from the OSE map service); HUC-8 and HUC-10 watersheds from the USGS Watershed Boundary Dataset.</li>
+        <li><b>Boundaries:</b> counties from US Census Bureau TIGERweb; the 39 declared groundwater basins of the NM Office of the State Engineer (live from the OSE map service, with a bundled copy as fallback); HUC-8 and HUC-10 watersheds from the USGS Watershed Boundary Dataset.</li>
       </ul>
       <p class="help-note">Browsers block a page opened from your own computer (a <code>file://</code> address) from reading files beside it. When the page is opened that way, the tool reads <code>kriged/</code> and <code>literature-readings.csv</code> from the GitHub site instead. Everything works fully on the GitHub site.</p>
 
@@ -977,9 +978,9 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/pako.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/pako.min.js" integrity="sha512-fPsR5SQgPbxZTpzlAGomA03t8G3JT0euc5vxhseE6YGv5U57AI+8IYr42eQdrp8GcY2J69D3x5kVOORnCJ/OWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js" integrity="sha512-WoViKhKD4qI2WruSZqv9+kvM4WfFhUMQCLN4QlDTt5aU56fLQy2gYoxWIqlEnXqJy/+Ac5q/hk1oWfqnMDhwMA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 /* nm-water-methods.js BEGIN */
 <!-- @include nm-water-methods.js -->

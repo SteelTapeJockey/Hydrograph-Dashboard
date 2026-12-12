@@ -9,5 +9,8 @@
     "serve": "python3 -m http.server 8765",
     "test": "python3 tools/regress.py",
     "snapshot": "node tools/build-snapshot.mjs . readings-snapshot.bin"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }

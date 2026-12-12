@@ -626,6 +626,10 @@ for(let s=0; s<NSITES; s++){
 }
 function hasElevation(s){ return !isNaN(siteElevation[s]); }
 const escHtml = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Links that come from the agency APIs (OSE Scanned_WellLog_Link, NMWRRS_PODSum_URL). escHtml is not enough on its own:
+// it leaves "javascript:..." untouched, because that string has none of the characters escHtml replaces. Only http(s)
+// may reach an href; anything else returns '' and the caller leaves the link out.
+const safeUrl = v => { const u = String(v == null ? '' : v).trim(); return /^https?:\/\//i.test(u) ? u : ''; };
 // ---- precomputed kriged averages (kriged/ next to the page, or the published GitHub Pages copy) ----
 const KRIG_FALLBACK = 'https://steeltapejockey.github.io/Hydrograph-Dashboard/kriged/';
 let krigBaseP = null; const krigFiles = new Map();
@@ -1606,7 +1610,7 @@ function popupHtml(s){
   const nested = nestedGroups.get(s);
   const nestedTxt = nested ? `<div class="kv"><span>Nested well</span><span>${nested.length-1} other well(s) here</span></div>` : '';
   const usgsWaterdataUrl = (typeof id === 'string' && id.startsWith('USGS-'))
-    ? `https://waterdata.usgs.gov/monitoring-location/${id}/#dataTypeId=measurements-72019-0&period=P1Y`
+    ? `https://waterdata.usgs.gov/monitoring-location/${encodeURIComponent(id)}/#dataTypeId=measurements-72019-0&period=P1Y`
     : null;
   const kq = clusterKeep.has(s) ? clusterKeep.get(s) : s;
   const inComposite = state.qualifyingSites.has(kq);
@@ -1616,21 +1620,21 @@ function popupHtml(s){
     ? `<button class="btn" id="pop-exclude-${s}">${isExcluded ? 'Include in composite' : 'Exclude from composite'}</button>` + (kq !== s ? `<div class="kv" style="font-size:11px; color:var(--muted);"><span>Its readings are merged into ${escHtml(String(SITES[kq][0]))} (same well, other agency); this button acts on that merged well.</span></div>` : '')
     : '';
   return `<div class="pop">
-    <h6>${id}</h6>
-    <div class="kv"><span>Source</span><span>${src}</span></div>
-    ${nmbgmrOfOther.has(s) ? `<div class="kv" style="background:var(--accent-soft); border-radius:4px; padding:2px 4px;"><span><b>NMBGMR site ID</b></span><span><b>${nmbgmrOfOther.get(s).id}</b>${nmbgmrOfOther.get(s).alt ? ' (alt. ID '+nmbgmrOfOther.get(s).alt+')' : ''}</span></div>` : ''}
-    ${(clusterPeers.has(s) && !nmbgmrOfOther.has(s) && !otherOfNmbgmr.has(s)) ? `<div class="kv"><span>Same well at other agencies</span><span>${clusterPeers.get(s).map(o=>(SITES[o][3]>=0?SOURCES[SITES[o][3]]:'')+': '+SITES[o][0]).join('; ')}</span></div>` : ''}
-    ${otherOfNmbgmr.has(s) ? `<div class="kv"><span>Also measured by</span><span>${otherOfNmbgmr.get(s).map(o=>o.source+': '+o.id).join('; ')}</span></div>` : ''}
-    <div class="kv"><span>Aquifer extent</span><span>${aquiferExtent || '—'}</span></div>
-    <div class="kv"><span>Aquifer (USGS, broad)</span><span>${aquifer || '—'}</span></div>
-    ${studyAreasTxt ? `<div class="kv"><span>Study area(s)</span><span>${studyAreasTxt}</span></div>` : ''}
-    ${formation ? `<div class="kv"><span>Formation</span><span>${formation}</span></div>` : ''}
+    <h6>${escHtml(id)}</h6>
+    <div class="kv"><span>Source</span><span>${escHtml(src)}</span></div>
+    ${nmbgmrOfOther.has(s) ? `<div class="kv" style="background:var(--accent-soft); border-radius:4px; padding:2px 4px;"><span><b>NMBGMR site ID</b></span><span><b>${escHtml(nmbgmrOfOther.get(s).id)}</b>${nmbgmrOfOther.get(s).alt ? ' (alt. ID '+escHtml(nmbgmrOfOther.get(s).alt)+')' : ''}</span></div>` : ''}
+    ${(clusterPeers.has(s) && !nmbgmrOfOther.has(s) && !otherOfNmbgmr.has(s)) ? `<div class="kv"><span>Same well at other agencies</span><span>${escHtml(clusterPeers.get(s).map(o=>(SITES[o][3]>=0?SOURCES[SITES[o][3]]:'')+': '+SITES[o][0]).join('; '))}</span></div>` : ''}
+    ${otherOfNmbgmr.has(s) ? `<div class="kv"><span>Also measured by</span><span>${escHtml(otherOfNmbgmr.get(s).map(o=>o.source+': '+o.id).join('; '))}</span></div>` : ''}
+    <div class="kv"><span>Aquifer extent</span><span>${aquiferExtent ? escHtml(aquiferExtent) : '—'}</span></div>
+    <div class="kv"><span>Aquifer (USGS, broad)</span><span>${aquifer ? escHtml(aquifer) : '—'}</span></div>
+    ${studyAreasTxt ? `<div class="kv"><span>Study area(s)</span><span>${escHtml(studyAreasTxt)}</span></div>` : ''}
+    ${formation ? `<div class="kv"><span>Formation</span><span>${escHtml(formation)}</span></div>` : ''}
     <div class="kv"><span>Elevation</span><span>${elev!=null ? elev.toFixed(1)+' ft' : '—'}</span></div>
     <div class="kv"><span>Well depth</span><span>${depth!=null ? depth+' ft' : '—'}</span></div>
     <div class="kv"><span>Record</span><span>${firstYr||'—'}–${lastYr||'—'} (${nrec} readings)</span></div>
     <div class="kv"><span>Depth-to-water range</span><span>${minV!=null?minV+'–'+maxV+' ft':'—'}</span></div>
     <div class="kv"><span>Water-surface elev. range</span><span>${elevRangeTxt}</span></div>
-    ${usgsId ? `<div class="kv"><span>USGS site</span><span>${usgsId}</span></div>` : ''}
+    ${usgsId ? `<div class="kv"><span>USGS site</span><span>${escHtml(usgsId)}</span></div>` : ''}
     ${usgsWaterdataUrl ? `<div class="kv"><span>USGS record</span><span><a href="${usgsWaterdataUrl}" target="_blank" rel="noopener" class="linklike">View on waterdata.usgs.gov ↗</a></span></div>` : ''}
     ${nestedTxt}
     ${hxProdPopup(s)}
@@ -2341,7 +2345,13 @@ function renderLegend(){
 /* -------------------------------------------------------------------- */
 /* 13. Live reference layers: counties + HUC-8                          */
 /* -------------------------------------------------------------------- */
-const COUNTY_URL = 'https://services3.arcgis.com/btGPJYeJkAc5Bpuh/ArcGIS/rest/services/Counties/FeatureServer/0/query?where=1%3D1&outFields=NAME,GEOID&outSR=4326&f=geojson&geometryPrecision=4';
+// US Census Bureau TIGERweb — the authoritative source of the NAME/GEOID pair this app keys
+// counties on. It replaces a third-party ArcGIS Online item (services3/btGPJYeJkAc5Bpuh) of
+// unknown provenance. BASENAME is the bare county name; TIGERweb's own NAME field carries a
+// " County" suffix, so BASENAME is what matches the old source exactly — all 33 NM counties,
+// Doña Ana included, were compared value for value. STATE='35' is New Mexico.
+// (The NM OSE publishes a Counties layer too, but its NAME10 has lost the ñ: "Do0a Ana".)
+const COUNTY_URL = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=STATE%3D%2735%27&outFields=BASENAME,GEOID&outSR=4326&f=geojson&geometryPrecision=4';
 const HUC8_URL = "https://hydrowfs.nationalmap.gov/arcgis/rest/services/wbd/MapServer/4/query?where=states+LIKE+'%25NM%25'&outFields=huc8,name,states&outSR=4326&f=geojson&geometryPrecision=4";
 
 let countyFeatures = [];
@@ -2365,20 +2375,25 @@ function selectOse(i){
   setAreaSelection({type:'ose', polygons:extractPolygonsFromGeoJSON(f), label:'OSE basin: '+f.properties.Basin, huc:oseSlug(f.properties.Basin)});
 }
 
-fetch(COUNTY_URL).then(r=>r.json()).then(gj=>{
+fetch(COUNTY_URL).then(r=>{ if(!r.ok) throw new Error('county service HTTP ' + r.status); return r.json(); }).then(gj=>{
+  // Selection labels, share links, project files and the published-numbers lookup are all
+  // written against properties.NAME, so normalise TIGERweb's BASENAME here rather than in
+  // the eight places downstream that read it.
+  for(const f of (gj.features||[])) if(f.properties && f.properties.BASENAME) f.properties.NAME = f.properties.BASENAME;
   countyFeatures = (gj.features||[]).sort((a,b)=> (a.properties.NAME||'').localeCompare(b.properties.NAME||''));
   countyFeatures.forEach(f=>{
     L.geoJSON(f, {pane:'refPane', interactive:false, style:{color:'#7d8873', weight:1, fillOpacity:0, dashArray:'2,3'}}).addTo(countiesLayer);
   });
   const sel = document.getElementById('county-select');
-  sel.innerHTML = '<option value="">Choose a county…</option>' + countyFeatures.map((f,i)=>`<option value="${i}">${f.properties.NAME}</option>`).join('');
-  document.getElementById('county-hint').textContent = `${countyFeatures.length} counties loaded.`;
+  sel.innerHTML = '<option value="">Choose a county…</option>' + countyFeatures.map((f,i)=>`<option value="${i}">${escHtml(f.properties.NAME)}</option>`).join('');
+  // keep the source named after loading, as the OSE basin and HUC-8 rows do
+  document.getElementById('county-hint').textContent = `${countyFeatures.length} counties loaded from Census TIGERweb.`;
 }).catch(()=>{
   document.getElementById('county-select').innerHTML = '<option value="">Unavailable — check connection</option>';
   document.getElementById('county-hint').textContent = 'Could not reach the county boundary service. Selection by drawn/uploaded polygon still works.';
 });
 
-fetch(HUC8_URL).then(r=>r.json()).then(gj=>{
+fetch(HUC8_URL).then(r=>{ if(!r.ok) throw new Error('HUC-8 service HTTP ' + r.status); return r.json(); }).then(gj=>{
   hucFeatures = (gj.features||[]).sort((a,b)=> (a.properties.name||'').localeCompare(b.properties.name||''));
   hucFeatures.forEach(f=>{
     L.geoJSON(f, {pane:'refPane', interactive:false, style:{color:'#5a8f8c', weight:1, fillOpacity:0, dashArray:'2,3'}}).addTo(hucLayer);
@@ -8253,8 +8268,9 @@ function wdBody(s, L, opts){
   opts = opts || {};
   const r = SITES[s], c = wdConstruction(s, L), w = L.w2w || {}, q = L.waters || {}, o = L.oco || {}, site = L.site || {}, rd = wdReadings(s), m = hxProd.by.get(s);
   const plss = q.tws ? [q.tws, q.rng, q.sec, [q.qtr_4th, q.qtr_16th, q.qtr_64th].filter(Boolean).join('')].filter(Boolean).join(' ') : null;
-  const logs = w.Scanned_WellLog_Link ? `<a href="${escHtml(w.Scanned_WellLog_Link)}" target="_blank" rel="noopener" class="linklike">${w.Scanned_WellLog_Count > 1 ? w.Scanned_WellLog_Count + ' scanned logs' : 'scanned driller\'s log'} ↗</a>` : null;
-  const nmwrrs = w.NMWRRS_PODSum_URL ? `<a href="${escHtml(w.NMWRRS_PODSum_URL)}" target="_blank" rel="noopener" class="linklike">NMWRRS well summary ↗</a>` : null;
+  const logsUrl = safeUrl(w.Scanned_WellLog_Link), nmwrrsUrl = safeUrl(w.NMWRRS_PODSum_URL);
+  const logs = logsUrl ? `<a href="${escHtml(logsUrl)}" target="_blank" rel="noopener" class="linklike">${w.Scanned_WellLog_Count > 1 ? w.Scanned_WellLog_Count + ' scanned logs' : 'scanned driller\'s log'} ↗</a>` : null;
+  const nmwrrs = nmwrrsUrl ? `<a href="${escHtml(nmwrrsUrl)}" target="_blank" rel="noopener" class="linklike">NMWRRS well summary ↗</a>` : null;
   const wtr = typeof hxWtRes === 'function' ? hxWtRes(s) : NaN;
   const h = [];
   h.push(`<div class="wd-sec"><h6>Construction</h6>${wdSchematic(s, L)}
