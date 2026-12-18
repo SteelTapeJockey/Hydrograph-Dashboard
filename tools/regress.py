@@ -50,7 +50,7 @@ with sync_playwright() as p:
     st = pg.evaluate("() => ['stat-nqual', 'stat-npoints', 'stat-meanchg', 'stat-medchg'].map(id => document.getElementById(id).textContent)")
     # with every reading: 725 wells of 2,270 and 73 years (wells within 10 m that are the same well are folded together); the shared
     # rule (disturbed readings left out, nm-water-methods.js) leaves the numbers checked here
-    check('composite for Bernalillo still builds (about 680 wells of 2,157, 72 years with disturbed readings left out; water year 2027 is not finished at the 2026-10-21 newest reading, and wells within 10 m that are the same well are folded together)', 655 <= int(st[0].split('/')[0].replace(',', '')) <= 705 and st[1].replace(',', '') == '72', st)
+    check('composite for Bernalillo still builds (about 680 wells of 2,157, 72 years with disturbed readings left out; water year 2027 is not finished at the 2026-10-21 newest reading, and wells within 10 m that are the same well are folded together)', 655 <= int(st[0].split(' of ')[0].replace(',', '')) <= 705 and st[1].replace(',', '') == '72', st)
     r5 = pg.evaluate("() => { __hx.otp.bin = 5; const r = __hx.computeComposite(); __hx.otp.bin = 1; return r && r.xvals ? {n: r.xvals.length, ok: r.xvals.every(x => (x - 1982) % 5 === 0)} : null; }")
     check('5-year time step puts the composite on 1980-84 ... bin middles', bool(r5) and r5['ok'] and r5['n'] > 5, r5)
     pg.click('#view-seg button[data-view=wells]'); pg.wait_for_timeout(1500)
@@ -241,10 +241,17 @@ with sync_playwright() as p:
     pg5.close()
     # 19. compare periods on the Composite view: every row from the same wells; "Chart only these wells" builds the composite from them
     pg6 = open_('#hydrographs?a=county%7CLea&v=c'); pg6.wait_for_function("() => __hx.chart && document.getElementById('stat-nqual').textContent !== '\u2013'", timeout=240000); pg6.wait_for_timeout(2500)
+    # Since hx45 an open comparison is recomputed whenever the readings change, so let the background Ocotillo merge
+    # land first; otherwise a recompute can start between a wait below and the read that follows it.
+    try: pg6.wait_for_function("() => /months added/.test((document.getElementById('oco-status')||{}).textContent || '')", timeout=240000); pg6.wait_for_timeout(3000)
+    except Exception: pass
     pg6.click('#btn-compare-c'); pg6.wait_for_function("() => !document.getElementById('cmp-modal').classList.contains('hidden')", timeout=60000)
-    pg6.evaluate("() => { for (const [id, v] of [['cmp-a0', 1980], ['cmp-a1', 1989], ['cmp-b0', 2015], ['cmp-b1', 2024]]) { const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event('input', {bubbles: true})); } }")
-    pg6.wait_for_timeout(1500); pg6.wait_for_function("() => /measured in both \\(/.test(document.getElementById('cmp-summary').textContent)", timeout=120000)
+    # type the periods right after opening, and watch the summary from that instant: before hx45 the computation started
+    # on opening (preset years) could finish inside the 400 ms debounce and show its figure under the typed years (Lea: 31, true 22)
+    seen6 = pg6.evaluate("() => new Promise(done => { for (const [id, v] of [['cmp-a0', 1980], ['cmp-a1', 1989], ['cmp-b0', 2015], ['cmp-b1', 2024]]) { const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event('input', {bubbles: true})); } const out = [], t = setInterval(() => { const s = document.getElementById('cmp-summary').textContent, m = s.match(/([\\d,]+) measured in both \\(/); if(m && /A: 1980\\u20131989/.test(s) && /B: 2015\\u20132024/.test(s)) out.push(+m[1].replace(/,/g, '')); }, 100); setTimeout(() => { clearInterval(t); done(out); }, 6000); })")
+    pg6.wait_for_function("() => /measured in both \\(/.test(document.getElementById('cmp-summary').textContent)", timeout=120000)
     cs6 = pg6.inner_text('#cmp-summary'); import re as _re; m6 = _re.search(r'([\d,]+) measured in both \(', cs6); np6 = int(m6.group(1).replace(',', '')) if m6 else 0
+    check('compare periods: every figure shown under the typed periods, from the moment they are typed, is the settled one (no result from the preset years)', bool(seen6) and all(x == np6 for x in seen6), (sorted(set(seen6)), np6))
     check('compare periods (Composite view, Lea 1980-89 vs 2015-24): paired wells counted, the ones left out are named, no row uses different wells', np6 >= 10 and 'Left out:' in cs6 and 'different wells' not in cs6.lower(), cs6[:400])
     n6 = pg6.evaluate("() => document.getElementById('cmp-body').children.length")
     check('compare periods: the per-well table lists only the paired wells', n6 == np6, (n6, np6))
@@ -266,6 +273,18 @@ with sync_playwright() as p:
     pg6.click('#cmp-pairs'); pg6.wait_for_timeout(3000)
     act2 = pg6.evaluate("() => [...__hx.state.activeSet].filter(s => !__hx.state.excludedSites.has(s)).length")
     check('Show all selected wells again restores the set-aside wells', act2 > np6, (act2, np6))
+    # the readings change with the comparison open (measurement type: logger readings only, then all again): it must be
+    # recomputed both times; before hx45 it kept the figures from the old readings until a period or setting was edited
+    fig6 = "() => { const s = document.getElementById('cmp-summary').textContent, m = s.match(/([\\d,]+) measured in both \\(/); return m ? +m[1].replace(/,/g, '') : null; }"
+    pg6.evaluate("() => { const e = document.getElementById('rq-method'); e.value = 'logger'; e.dispatchEvent(new Event('change', {bubbles: true})); }")
+    try: pg6.wait_for_function(f"() => {{ const n = ({fig6})(); return n != null && n < {np6}; }}", timeout=120000)
+    except Exception: pass
+    nl6 = pg6.evaluate(fig6)
+    pg6.evaluate("() => { const e = document.getElementById('rq-method'); e.value = 'all'; e.dispatchEvent(new Event('change', {bubbles: true})); }")
+    try: pg6.wait_for_function(f"() => ({fig6})() === {np6}", timeout=180000)
+    except Exception: pass
+    nb6 = pg6.evaluate(fig6)
+    check('compare periods: an open comparison is recomputed when the readings change, and again when they change back', nl6 is not None and nl6 < np6 and nb6 == np6, (nl6, nb6, np6))
     pg6.close()
     # 20. 2026-12 review fixes: year labels, unfinished year, headline change from well-covered years, season halves, trend estimator
     pg7 = open_('#hydrographs?a=county%7CBernalillo&v=c'); pg7.wait_for_function("() => __hx.chart && document.getElementById('stat-nqual').textContent !== '\\u2013'", timeout=240000); pg7.wait_for_timeout(2500)

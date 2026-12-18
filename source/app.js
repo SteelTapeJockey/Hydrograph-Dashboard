@@ -582,15 +582,29 @@ try{ localStorage.removeItem('ocoKey'); oco.key = sessionStorage.getItem('ocoKey
 function ocoOn(){ try{ return localStorage.getItem('ocoOff') !== '1'; }catch(e){ return true; } }
 function ocoBase(){ return OCO_ROOT + (oco.key ? '/ogcapi-internal' : '/ogcapi'); }
 function ocoHeaders(){ if(!oco.key) return {}; return {'Authorization': 'Bearer ' + oco.key}; }   // Ocotillo reads keys as a Bearer token
-async function ocoGet(path, ms){
+async function ocoGet(path, ms, pub){                 // pub: force the public endpoint, for callers that never used the key
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 60000);
-  try{ const r = await fetch(ocoBase() + path, {headers: ocoHeaders(), signal: ac.signal}); if(r.status === 204) return null; if(!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  const base = pub ? OCO_ROOT + '/ogcapi' : ocoBase();
+  try{ const r = await fetch(base + path, {headers: pub ? {} : ocoHeaders(), signal: ac.signal}); if(r.status === 204) return null; if(!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
   finally{ clearTimeout(t); }
+}
+async function ocoItems(coll, params, ms, pub){
+  const PAGE = 1000, out = [];                 // Ocotillo rejects items?limit above 1000 ("Limit of 1000 exceeded", HTTP 400)
+  for(let off = 0; off < 200000; off += PAGE){
+    const q = new URLSearchParams(Object.assign({f:'json', limit:String(PAGE), offset:String(off)}, params || {}));
+    const j = await ocoGet('/collections/' + coll + '/items?' + q, ms, pub);
+    const f = (j && j.features) || [];
+    for(const x of f) out.push(x);             // not push(...f): a big spread overflows the stack
+    if(f.length < PAGE) return out;
+  }
+  return out;
 }
 async function ocoWells(){
   if(!ocoOn()) return null;
-  const [loc, ww] = await Promise.all([ocoGet('/collections/waterlevels/locations?f=json', 40000), ocoGet('/collections/water_wells/items?f=json&limit=50000&properties=name,elevation,well_depth', 40000).catch(() => null)]);
-  const meta = new Map(); ((ww && ww.features) || []).forEach(f => meta.set(f.properties.name, f.properties));
+  // 'waterlevels' was renamed 'manual_waterlevels' (the old path 404s); the locations list ignores limit/offset and returns all of them.
+  const [loc, ww] = await Promise.all([ocoGet('/collections/manual_waterlevels/locations?f=json', 40000),
+    ocoItems('water_wells', {properties:'name,elevation,well_depth'}, 40000).catch(() => null)]);
+  const meta = new Map(); (ww || []).forEach(f => meta.set(f.properties.name, f.properties));
   return ((loc && loc.features) || []).map(f => { const m = meta.get(f.properties.name) || {}, c = (f.geometry && f.geometry.coordinates) || [];
     return {id: f.id, name: String(f.properties.name), lon: c[0], lat: c[1], elevFt: m.elevation != null ? m.elevation / 0.3048 : null, depth: m.well_depth != null ? Number(m.well_depth) : null}; });
 }
@@ -657,7 +671,7 @@ async function krigUpdate(){
   const huc = sel && (sel.type === 'huc' || sel.type === 'huc10' || sel.type === 'ose' || sel.type === 'huc12') ? sel.huc : null;
   const isH12 = sel && sel.type === 'huc12';
   const isOse = sel && sel.type === 'ose';
-  if(!state.krigShow || !huc){ if(state.krig){ state.krig = null; renderChart(); } if(st) st.textContent = state.krigShow ? 'Pick an OSE basin, HUC‑8, HUC‑10 or HUC‑12 (click it on the HUC‑12 map) to see its kriged average.' : ''; return; }
+  if(!state.krigShow || !huc){ if(state.krig){ state.krig = null; renderChart(); } if(st) st.textContent = state.krigShow ? 'Pick a HUC‑8 or HUC‑10 to see its kriged average.' : ''; return; }
   const season = krigSeason(), key = season + '/' + huc;
   if(state.krig && state.krig.key === key) return;
   const base = await krigBase();
@@ -1118,8 +1132,8 @@ async function litLoad(){
     st.textContent = 'Testing…';
     const hdr = {'Authorization': 'Bearer ' + v};
     try{
-      const pub = await fetch(OCO_ROOT + '/ogcapi/collections/waterlevels/locations?f=json').then(r => r.json()).then(j => j.features.length).catch(() => null);
-      const r = await fetch(OCO_ROOT + '/ogcapi-internal/collections/waterlevels/locations?f=json', {headers: hdr});
+      const pub = await fetch(OCO_ROOT + '/ogcapi/collections/manual_waterlevels/locations?f=json').then(r => r.json()).then(j => j.features.length).catch(() => null);
+      const r = await fetch(OCO_ROOT + '/ogcapi-internal/collections/manual_waterlevels/locations?f=json', {headers: hdr});
       if(!r.ok){ st.textContent = `The private endpoint answered ${r.status} with this key${r.status === 404 || r.status === 401 || r.status === 403 ? ' (the key was not accepted: check it was copied whole; Ocotillo keys start with ocot_)' : ''}.`; return; }
       const n = (await r.json()).features.length;
       st.textContent = `Key works: ${n.toLocaleString()} wells with water levels with the key` + (pub != null ? ` (${pub.toLocaleString()} without it).` : '.') + ' Press Enter in the key box (or change it) to reload with it.';
@@ -3147,36 +3161,32 @@ function otAreaUnits(maps, years, minN){
   if(f >= 0){ const m0 = med[f], a0 = mean[f]; for(let t=0;t<L;t++) if(med[t] != null){ med[t] -= m0; mean[t] -= a0; } }
   return {med, mean, n: nAll, anchor: null, eff: new Float64Array(maps.length).fill(NaN), unitsInfo: {units: units.length, huc10: groups.size, pooled: nShort, pooledInto: shortBy8.size, kind: aq ? 'aquifer' : 'huc10'}};
 }
-// ---- kriged change map (OSE basins, HUC-8, HUC-10, HUC-12) ----
+// ---- kriged change map (HUC-8, HUC-10) ----
 const H12_COLORS = ['#b2182b','#ef8a62','#fddbc7','#f7f7f7','#d1e5f0','#67a9cf','#2166ac'], H12_BREAKS = [-50,-20,-5,5,20,50];
-const KM_LABEL = {ose:'OSE basin', huc8:'HUC-8', huc10:'HUC-10', huc12:'HUC-12'};
+// Levels offered by #layer-krigmap. OSE-basin and HUC-12 levels were dropped in hx42: they read
+// ose_*.json / h12_*.json and huc12.geojson, which the kriging scripts never produced into this repo.
+const KM_LABEL = {huc8:'HUC-8', huc10:'HUC-10'};
 const h12State = {on:false, level:'off', year:2026, ref:1980, feats:null, units:null, layer:null, ctl:null, timer:null, featsFor:null};
 // units for the level: Map code -> {n, c (change ft, from years[0]), s (se ft)}, plus first year
 async function kmUnits(level){
   const base = await krigBase(); if(!base) return null;
   const season = krigSeason();
-  const fname = level === 'huc12' ? 'h12_' + season + '.json' : level === 'ose' ? 'ose_' + season + '.json' : season + '.json';
+  const fname = season + '.json';
   if(!krigFiles.has(fname)){ try{ const r = await fetch(base + fname); krigFiles.set(fname, r.ok ? await r.json() : null); }catch(e){ krigFiles.set(fname, null); } }
   const D = krigFiles.get(fname); if(!D) return null;
   const out = new Map(); let y0 = 1950;
-  if(level === 'huc12'){ y0 = D.years[0]; Object.entries(D.units).forEach(([k, u]) => out.set(k, {n:u.n, c:u.c, s:u.s})); }
-  else {
-    const top = level === 'ose' ? D.basin : D.huc8;
-    Object.values(top || {}).forEach(F => { if(F.years) y0 = F.years[0]; Object.entries(F.units || {}).forEach(([k, U]) => {
-      if(!U.chg_ft) return; if(level === 'huc8' && U.level !== 'huc8') return; if(level === 'huc10' && U.level !== 'huc10') return;
-      out.set(k, {n:U.name, c:U.chg_ft, s:U.se_chg_ft}); }); });
-  }
+  Object.values(D.huc8 || {}).forEach(F => { if(F.years) y0 = F.years[0]; Object.entries(F.units || {}).forEach(([k, U]) => {
+    if(!U.chg_ft) return; if(U.level !== level) return;
+    out.set(k, {n:U.name, c:U.chg_ft, s:U.se_chg_ft}); }); });
   return {units: out, y0};
 }
 // polygons for the level: [{code, name, f}]
 async function kmFeatures(level){
   if(level === 'huc8') return hucFeatures.map(f => ({code:String(f.properties.huc8), name:f.properties.name, f}));
-  if(level === 'ose') return oseFeatures.map(f => ({code:oseSlug(f.properties.Basin), name:f.properties.Basin, f}));
+  if(level !== 'huc10') return null;
   const base = await krigBase(); if(!base) return null;
-  if(level === 'huc10'){ if(!window._huc10All){ try{ const r = await fetch(base + 'huc10.geojson'); if(r.ok) window._huc10All = await r.json(); }catch(e){} }
-    return window._huc10All ? window._huc10All.features.map(f => ({code:String(f.properties.huc10), name:f.properties.name, f})) : null; }
-  if(!window._huc12All){ try{ const r = await fetch(base + 'huc12.geojson'); if(r.ok) window._huc12All = await r.json(); }catch(e){} }
-  return window._huc12All ? window._huc12All.features.map(f => ({code:String(f.properties.huc12), name:f.properties.name, f})) : null;
+  if(!window._huc10All){ try{ const r = await fetch(base + 'huc10.geojson'); if(r.ok) window._huc10All = await r.json(); }catch(e){} }
+  return window._huc10All ? window._huc10All.features.map(f => ({code:String(f.properties.huc10), name:f.properties.name, f})) : null;
 }
 function h12Color(d){ let i = 0; while(i < H12_BREAKS.length && d > H12_BREAKS[i]) i++; return H12_COLORS[i]; }
 function kmVal(code){
@@ -3246,9 +3256,7 @@ function syncH12(){ const s = document.getElementById('h12-year'); if(s){ s.min 
 function kmSelect(x){
   const lvl = h12State.level, f = x.f;
   if(lvl === 'huc8'){ const i = hucFeatures.indexOf(f); document.getElementById('huc-select').value = String(i); selectHuc8(i); return; }
-  if(lvl === 'ose'){ const i = oseFeatures.indexOf(f); document.getElementById('ose-select').value = String(i); selectOse(i); return; }
-  if(lvl === 'huc10'){ setAreaSelection({type:'huc10', polygons:extractPolygonsFromGeoJSON(f), label:'HUC-10: ' + x.name, huc:x.code}); return; }
-  setAreaSelection({type:'huc12', polygons:extractPolygonsFromGeoJSON(f), label:'HUC-12: ' + x.name, huc:x.code});
+  setAreaSelection({type:'huc10', polygons:extractPolygonsFromGeoJSON(f), label:'HUC-10: ' + x.name, huc:x.code});
 }
 function otCompose(maps, years, mode, minN){
   const L = years.length, med = new Array(L).fill(null), mean = new Array(L).fill(null), n = new Array(L).fill(0);
@@ -4892,8 +4900,45 @@ function hxCmpStats(pts, y0, y1){
   if(yrs.length >= Math.max(3, hxCmp.minYears)) r.slope = -OT.theilSen(yrs, means).slope;
   return r;
 }
+// A comparison result is only shown, exported or used for "Chart only these wells" when it was computed from the
+// periods, settings and data now in force. Before hx45 the result of the computation started when the modal opened (with
+// the preset years) could finish inside the 400 ms debounce after the user typed new years, and was then rendered under
+// the NEW years' header (Lea 1980-89 vs 2015-24 showed 31 paired wells from the preset years; the true figure was 22).
+// And nothing recomputed an open comparison when readings changed underneath it (Ocotillo months, a file, reading quality).
+function hxCmpSig(){ return JSON.stringify([hxCmp.a, hxCmp.b, hxCmp.same !== false, hxCmp.minYears, hxCmp.dataVer || 0, state.season]); }
+function hxCmpCurrent(){ return hxCmp.rowsSig != null && hxCmp.rowsSig === hxCmpSig(); }
+function hxCmpStale(msg){
+  const T = document.getElementById('cmp-summary'); if(T) T.innerHTML = `<tbody><tr><td>${msg || 'Computing\u2026'}</td></tr></tbody>`;
+  const B = document.getElementById('cmp-body'); if(B) B.innerHTML = '';
+  if(hxCmp.chart){ hxCmp.chart.destroy(); hxCmp.chart = null; }
+  const n = document.getElementById('cmp-histnote'); if(n) n.textContent = '';
+}
+// readings changed underneath (Ocotillo months merged, a file imported, reading-quality settings, partner merging): a result
+// computed before no longer describes the data, so recompute an open comparison and rebuild "Chart only these wells" from it
+function hxCmpDataChanged(){
+  if(!hxCmp || !hxCmp.init) return;
+  hxCmp.dataVer = (hxCmp.dataVer || 0) + 1;
+  const m = document.getElementById('cmp-modal'), open = m && !m.classList.contains('hidden');
+  if(!open && !hxCmp.pairOnly) return;            // a closed comparison is recomputed when it is opened again
+  if(hxCmp.pairOnly) hxCmp.refreshPairs = true;
+  if(open) hxCmpStale();
+  hxCmpCompute();
+}
+function hxCmpRepair(){   // keep "Chart only these wells" on, with the pairs of the current result
+  const before = new Set([...(state.activeSet || [])].filter(x => !state.excludedSites.has(x)));   // the wells the chart shows now
+  (hxCmp.setAside || []).forEach(x => state.excludedSites.delete(x)); hxCmp.setAside = [];
+  state._selSig = null; recomputeActiveSet();
+  const keep = new Set(hxCmp.rows.filter(r => isFinite(r.chg)).map(r => r.site)), btn = document.getElementById('cmp-pairs');
+  if(!keep.size){ hxCmp.pairOnly = false; if(btn) btn.textContent = 'Chart only these wells'; toast('The readings changed and no well is measured in both periods now; showing all selected wells.'); }
+  else {
+    (state.activeSet || new Set()).forEach(x => { if(!keep.has(x) && !state.excludedSites.has(x)){ state.excludedSites.add(x); hxCmp.setAside.push(x); } });
+    const same = keep.size === before.size && [...keep].every(x => before.has(x));
+    if(!same) toast(`The readings changed: the chart is now limited to the ${keep.size.toLocaleString()} wells measured in both periods.`);
+  }
+  state._selSig = null; recomputeActiveSet(); renderChart();
+}
 async function hxCmpCompute(){
-  const token = ++hxCmp.token, sites = hxCmpWells(), status = document.getElementById('cmp-status');
+  const token = ++hxCmp.token, sig = hxCmpSig(), sites = hxCmpWells(), status = document.getElementById('cmp-status');
   const [a0, a1] = hxCmp.a, [b0, b1] = hxCmp.b;
   if(![a0, a1, b0, b1].every(v => v != null && isFinite(v)) || a0 > a1 || b0 > b1){ status.textContent = 'Enter a from and to year for both periods.'; return; }
   const keep = {vm: state.valueMode, nm: state.normalize, fr: wv.fullRecord, hf: wv.hideFlagged}, need0 = Math.max(1, hxCmp.minYears);
@@ -4923,10 +4968,11 @@ async function hxCmpCompute(){
       rows.push({site: sites[i], id: r[0], src: r[3] >= 0 ? SOURCES[r[3]] : '', A, B, mm, chg: NaN, dslope: NaN});
     }
   } finally { state.valueMode = keep.vm; state.normalize = keep.nm; wv.fullRecord = keep.fr; wv.hideFlagged = keep.hf; }
-  if(token !== hxCmp.token) return;
+  if(token !== hxCmp.token || sig !== hxCmpSig()) return;
   const need = Math.max(1, hxCmp.minYears);
   rows.forEach(r => { if(r.A && r.B && r.A.nYears >= need && r.B.nYears >= need){ r.chg = r.A.mean - r.B.mean; if(isFinite(r.A.slope) && isFinite(r.B.slope)) r.dslope = r.B.slope - r.A.slope; } });
-  hxCmp.rows = rows; hxCmp.counts = {wells: sites.length, secs: (performance.now() - t0) / 1000};
+  hxCmp.rows = rows; hxCmp.rowsSig = sig; hxCmp.counts = {wells: sites.length, secs: (performance.now() - t0) / 1000};
+  if(hxCmp.refreshPairs){ hxCmp.refreshPairs = false; if(hxCmp.pairOnly) hxCmpRepair(); }
   hxCmpRender();
   try{ if(chart) chart.draw(); }catch(e){}
   hxUrlSync();
@@ -4957,6 +5003,7 @@ function hxCmpComposite(){
   return {unit, A, B, fmt, label: 'median', label2: 'mean', chg: sg(d) + word(d), chg2: sg(d2) + word(d2), riseMedian: d, riseMean: d2};
 }
 function hxCmpRender(){
+  if(!hxCmpCurrent()){ hxCmpStale(); return; }
   const S = hxCmpSummary(), f1 = v => isFinite(v) ? v.toFixed(1) : '–', f2 = v => isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(2) : '–', fn = v => v.toLocaleString();
   const [a0, a1] = hxCmp.a, [b0, b1] = hxCmp.b;
   document.getElementById('cmp-status').textContent = `${fn(hxCmp.counts.wells)} wells selected and passing the Data filters; ${fn(S.A.n)} have at least ${hxCmp.minYears} years of readings in A, ${fn(S.B.n)} in B, ${fn(S.pairs)} in both (computed in ${hxCmp.counts.secs.toFixed(1)} s).`;
@@ -4984,6 +5031,7 @@ function hxCmpHist(){
       scales: {x: {title: {display: true, text: 'Change in water level from A to B (ft; right = rising, left = falling; the middle 98% of wells)'}, ticks: {maxTicksLimit: 12}}, y: {title: {display: true, text: 'Wells'}, beginAtZero: true}}}});
 }
 function hxCmpTable(){
+  if(!hxCmpCurrent()) return;
   const k = hxCmp.sort, d = hxCmp.dir, get = r => k === 'id' ? r.id : k === 'src' ? r.src : k === 'chg' ? r.chg : k === 'dslope' ? r.dslope : (k[0] === 'A' || k[0] === 'B') && r[k[0]] ? r[k[0]][k.slice(1)] : NaN;
   const R = hxCmp.rows.filter(r => isFinite(r.chg)).sort((a, b) => { const x = get(a), y = get(b), nx = typeof x === 'number' && !isFinite(x), ny = typeof y === 'number' && !isFinite(y); if(nx !== ny) return nx ? 1 : -1; return (typeof x === 'string' ? x.localeCompare(y, undefined, {numeric: true}) : x - y) * d; });
   const f1 = v => isFinite(v) ? v.toFixed(1) : '–', f2 = v => isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(2) : '–', MAX = 2000;
@@ -4993,6 +5041,7 @@ function hxCmpTable(){
   document.querySelectorAll('#cmp-table th[data-k]').forEach(th => th.dataset.dir = th.dataset.k === k ? (d > 0 ? '▲' : '▼') : '');
 }
 function hxCmpCsv(){
+  if(!hxCmpCurrent()){ toast('The comparison is still being computed for these periods.'); return; }
   const r1 = (v, n) => isFinite(v) ? Math.round(v * n) / n : '';
   const [a0, a1] = hxCmp.a, [b0, b1] = hxCmp.b, P = (p, key, n) => p ? r1(p[key], n) : '';
   const rows = [['well_id', 'source', 'longitude', 'latitude', `A_${a0}_${a1}_years_with_data`, `A_readings`, `A_mean_depth_to_water_ft`, `A_trend_ft_per_yr_positive_is_rising`, `B_${b0}_${b1}_years_with_data`, `B_readings`, `B_mean_depth_to_water_ft`, `B_trend_ft_per_yr_positive_is_rising`, 'change_in_level_A_to_B_ft_positive_is_rising', 'change_in_trend_ft_per_yr', 'months_matched']];
@@ -5043,6 +5092,7 @@ function hxCmpPreset(n){
 function hxCmpPairOnly(on){
   const btn = document.getElementById('cmp-pairs');
   if(on){
+    if(!hxCmpCurrent()){ toast('The comparison is still being computed for these periods.'); return; }
     const keep = new Set(hxCmp.rows.filter(r => isFinite(r.chg)).map(r => r.site)); if(!keep.size){ toast('No well is measured in both periods.'); return; }
     hxCmp.setAside = []; (state.activeSet || new Set()).forEach(s => { if(!keep.has(s) && !state.excludedSites.has(s)){ state.excludedSites.add(s); hxCmp.setAside.push(s); } });
     hxCmp.pairOnly = true; toast(`Chart limited to the ${keep.size.toLocaleString()} wells measured in both periods.`);
@@ -5069,6 +5119,7 @@ function hxCmpInit(){
     hxCmp.a = [n('cmp-a0'), n('cmp-a1')]; hxCmp.b = [n('cmp-b0'), n('cmp-b1')];
     hxCmp.stable = Math.max(0, n('cmp-stable') ?? 0.5); hxCmp.minYears = Math.max(1, Math.min(30, Math.round(n('cmp-miny') ?? 3)));
     hxCmp.same = document.getElementById('cmp-same').checked; hxCmp.bands = document.getElementById('cmp-bands').checked; try{ if(chart) chart.draw(); }catch(e){}
+    hxCmp.token++; if(!hxCmpCurrent()) hxCmpStale();   // cancels a computation already running; a result for other inputs is never left on show
     clearTimeout(tmr); tmr = setTimeout(hxCmpCompute, 400); };
   ['cmp-a0', 'cmp-a1', 'cmp-b0', 'cmp-b1', 'cmp-stable', 'cmp-miny'].forEach(id => document.getElementById(id).addEventListener('input', changed));
   document.getElementById('cmp-bands').addEventListener('change', changed); document.getElementById('cmp-same').addEventListener('change', changed);
@@ -5169,7 +5220,7 @@ async function ocoReadingsFor(sites){
       if(oco.key) M = oco.mem.get(id) || null;
       else try{ const c = await idbGet(ck); if(c && Date.now() - c.savedAt < 30*864e5) M = c.months; }catch(e){}
       if(!M){
-        const d = await ocoGet('/collections/waterlevels/locations/' + id + '?f=json', 90000);
+        const d = await ocoGet('/collections/manual_waterlevels/locations/' + id + '?f=json', 90000);
         const by = new Map();
         ((d && d.coverages) || []).forEach(cv => { const t = cv.domain.axes.t.values, R = cv.ranges, key = Object.keys(R)[0], v = R[key].values;
           t.forEach((ts, k) => { const x = v[k]; if(x == null || !isFinite(x)) return; const y = +ts.slice(0, 4), m = +ts.slice(5, 7); const kk = y*100 + m; const a = by.get(kk); if(a){ a[0] += x; a[1]++; } else by.set(kk, [x, 1]); }); });
@@ -5333,7 +5384,10 @@ function renderChart(){
   try{ hxFiltersLabel(); hxShowAsSync(); hxUrlSync(); }catch(e){}
   if(document.body.dataset.screen === 'map'){ hxChartsDirty = true; hxSelBar(); return; }
   hxChartsDirty = false;
-  if(state.showAllWells){ renderWellsView(set); return; }
+  // Ocotillo readings used to be fetched only from the composite branch below, so newer NMBGMR readings
+  // appeared on the Composite view and not on Wells. ocoMaybe() is guarded by oco.lastKey/oco.busy, so
+  // asking from both views fetches once per selection, not twice.
+  if(state.showAllWells){ try{ ocoMaybe(); }catch(e){ console.warn('oco', e); } renderWellsView(set); return; }
   window._lastOverview = null;
   if(!(state.areaSelection || state.clickSelectedSites.size) && !state.statewideOk){
     // nothing picked yet: don't build a statewide composite on open (tens of thousands of wells)
@@ -5597,7 +5651,7 @@ function renderChart(){
   });
 
   const excludedCount = state.algoQualifyingSites.size - qualifying.length;
-  document.getElementById('stat-nqual').textContent = qualifying.length.toLocaleString()+' / '+poolSize.toLocaleString()
+  document.getElementById('stat-nqual').textContent = qualifying.length.toLocaleString()+' of '+poolSize.toLocaleString()
     + (excludedCount > 0 ? ` (${excludedCount} excluded)` : '');
   document.getElementById('stat-npoints').textContent = medianSeries.filter(v=>v!=null).length;
   const dec = units === 'SD' ? 2 : 1;
@@ -6326,7 +6380,7 @@ async function apiLoadClusters(){
   clusterKeep.forEach((k, s) => { let t = k, guard = 0; while(clusterKeep.has(t) && guard++ < 20) t = clusterKeep.get(t); if(t === s){ clusterKeep.delete(s); clusterDropSet.delete(s); } else clusterKeep.set(s, t); });
   try{ hxDupApply(); }catch(e){ console.warn('duplicate wells', e); }
   apiState.clusters = {n:nClusters, wells:clusterPeers.size};
-  refreshMultiRings(); mergeApplied = null; if(!syncMerge()) recomputeActiveSet(); renderLegend();
+  refreshMultiRings(); mergeApplied = null; if(!syncMerge()){ recomputeActiveSet(); try{ hxCmpDataChanged(); }catch(e){ console.warn('compare', e); } } renderLegend();   // syncMerge() rebuilds through applyReadingQuality, which tells the comparison itself
   const el = document.getElementById('multi-count'); if(el) el.textContent = isFinite(apiState.clusters.wells) ? apiState.clusters.wells.toLocaleString() : '';
   hxDupShow();
   return apiState.clusters;
@@ -6733,6 +6787,7 @@ function applyReadingQuality(){
   recomputeAllDespikeFlags();
   renderFlagsTable();
   recomputeActiveSet();
+  try{ hxCmpDataChanged(); }catch(e){ console.warn('compare', e); }   // an open comparison follows the readings
 }
 function readQFromControls(){
   state.readQ = {static:document.getElementById('rq-static').checked, noDisturbed:document.getElementById('rq-nodist').checked, approved:document.getElementById('rq-approved').checked, method:document.getElementById('rq-method').value, pumpHeur: !!(document.getElementById('rq-pump') && document.getElementById('rq-pump').checked)};
@@ -8707,9 +8762,9 @@ function hxActLoad(){
   if(hxAct.p) return hxAct.p;
   hxAct.p = (async () => {
     try{
-      const r = await fetch(OCO_ROOT + '/ogcapi/collections/actively_monitored_wells/items?f=json&limit=2000'); if(!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json(), by = new Map(), g = new Map();
-      (j.features || []).forEach(f => { const p = f.properties || {}; const names = wdList(p.group_names); by.set(p.name, names); names.forEach(n => g.set(n, (g.get(n) || 0) + 1)); });
+      const feats = await ocoItems('actively_monitored_wells', null, null, true);
+      const by = new Map(), g = new Map();
+      feats.forEach(f => { const p = f.properties || {}; const names = wdList(p.group_names); by.set(p.name, names); names.forEach(n => g.set(n, (g.get(n) || 0) + 1)); });
       hxAct.by = by; hxAct.groups = [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     }catch(e){ hxAct.err = e.message || String(e); }
     return hxAct.by;
@@ -8744,17 +8799,16 @@ var hxOcoLayers = {};
 async function hxOcoLayer(key){
   if(hxOcoLayers[key]) return hxOcoLayers[key];
   const grp = L.layerGroup(); hxOcoLayers[key] = grp;
-  const url = c => OCO_ROOT + '/ogcapi/collections/' + c + '/items?f=json&limit=2000';
   try{
     if(key === 'springs'){
-      const j = await (await fetch(url('springs'))).json();
-      (j.features || []).forEach(f => { if(!f.geometry || f.geometry.type !== 'Point') return; const [x, y] = f.geometry.coordinates, p = f.properties || {};
+      const feats = await ocoItems('springs', null, null, true);
+      feats.forEach(f => { if(!f.geometry || f.geometry.type !== 'Point') return; const [x, y] = f.geometry.coordinates, p = f.properties || {};
         L.circleMarker([y, x], {pane: 'refPane', radius: 4, color: '#0b6fa4', weight: 1.2, fillColor: '#5ec3f2', fillOpacity: .85})
           .bindTooltip(`<b>${escHtml(p.name)}</b> · spring (NMBGMR)${p.first_visit_date ? '<br>first visit ' + escHtml(p.first_visit_date) : ''}${p.last_observation_date ? ' · last observation ' + escHtml(String(p.last_observation_date).slice(0, 10)) : ''}`).addTo(grp); });
     } else {
       const coll = key === 'aem' ? 'aem_project_areas' : 'project_areas', color = key === 'aem' ? '#b5179e' : '#3a7d44';
-      const j = await (await fetch(url(coll))).json();
-      (j.features || []).forEach(f => { if(!f.geometry) return; const p = f.properties || {};
+      const feats = await ocoItems(coll, null, null, true);
+      feats.forEach(f => { if(!f.geometry) return; const p = f.properties || {};
         L.geoJSON(f, {pane: 'refPane', style: {color, weight: 1.6, fillOpacity: .04, dashArray: key === 'aem' ? '6,3' : null}})
           .bindTooltip(`<b>${escHtml(p.name)}</b>${p.description ? '<br>' + escHtml(String(p.description).slice(0, 220)) : ''}`, {sticky: true}).addTo(grp); });
     }
@@ -8986,10 +9040,7 @@ window.__hx = Object.assign(window.__hx || {}, {pubFor: hxPubFor, get pub(){ ret
 // Used in the area report and by the area-question skill (__hx.areaSummary). Every sentence comes from a number computed
 // here, with its source. The mapped water table is not used.
 async function hxOcoArea(coll, bb){
-  const u = `${OCO_ROOT}/ogcapi/collections/${coll}/items?bbox=${bb.map(v => v.toFixed(4)).join(',')}&limit=10000&f=json`;
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
-  try{ const r = await fetch(u, {signal: ctl.signal}); if(!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).features || []; }
-  finally{ clearTimeout(t); }
+  return ocoItems(coll, {bbox: bb.map(v => v.toFixed(4)).join(',')}, 20000, true);
 }
 async function hxAreaSummary(res){
   res = res || computeComposite();
